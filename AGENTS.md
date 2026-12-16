@@ -4,7 +4,7 @@ Reglas persistentes para el desarrollo de **emma-app** (seguimiento posparto y p
 
 ## Stack tecnológico
 
-- **Frontend y móvil**: Angular 19 (Standalone Components + Signals) + TypeScript (`strict: true`) + Tailwind CSS v3 + Capacitor 6 (Android).
+- **Frontend y móvil**: Angular 21 (Standalone Components + Signals) + TypeScript (`strict: true`) + Tailwind CSS v3 + Capacitor 7 (Android).
 - **Persistencia**: SQLite local (`@capacitor-community/sqlite`, con fallback `jeep-sqlite` solo para dev web) y migraciones SQL versionadas.
 - **Testing**: Vitest para tests unitarios de lógica pura de dominio.
 
@@ -16,7 +16,7 @@ Reglas persistentes para el desarrollo de **emma-app** (seguimiento posparto y p
 - Desacoplar reglas en funciones puras TypeScript (`src/app/domain/`) habilita tests unitarios rápidos y componentes simples.
 
 **Supuestos adoptados:**
-- *Angular 19 Standalone + Signals*: reactividad nativa simple sin NgModules ni librerías externas de estado.
+- *Angular 21 Standalone + Signals*: reactividad nativa simple sin NgModules ni librerías externas de estado.
 - *Timestamps en Epoch UTC (`INTEGER` ms)*: consultas de rango indexadas y restas exactas; cortes de día según hora local del dispositivo.
 - *Ajustes en tabla SQLite `app_settings`*: evita `localStorage` e integra preferencias al backup JSON.
 - *Vitest para dominio puro*: ejecuta pruebas en milisegundos en Node sin navegador headless.

@@ -8,7 +8,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 
 | ID de fase | Nombre | Versión | Estado | % de avance |
 | :--- | :--- | :--- | :--- | :--- |
-| F1 | Fundación, Temas Día/Noche y Motor SQLite | v0.1.0 | [ ] | 0% |
+| F1 | Fundación, Temas Día/Noche y Motor SQLite | v0.1.0 | [~] | 33% |
 | F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [ ] | 0% |
 | F3 | Pañales y Molestias Maternas | v0.3.0 | [ ] | 0% |
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [ ] | 0% |
@@ -20,7 +20,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 
 ## F1 — Fundación, Temas Día/Noche y Motor SQLite (`v0.1.0`)
 
-- [ ] **F1.1** — Inicializar proyecto Angular 19 + Tailwind CSS + Vitest + Capacitor Android (`package.json`, `capacitor.config.ts`, `tailwind.config.js`). *Hecho*: la app compila, los tests base corren y sincroniza Android.
+- [x] **F1.1** — Inicializar proyecto Angular 21 + Tailwind CSS + Vitest + Capacitor 7 Android (`package.json`, `capacitor.config.ts`, `tailwind.config.js`). *Hecho*: la app compila, los tests base corren y sincroniza Android.
 - [ ] **F1.2** — Implementar sistema de temas Día/Noche con CSS variables y shell ergonómico con barra inferior (`docs/design.md`, `src/styles/`, `src/app/core/theme/`, `src/app/shared/`). *Hecho*: cambio de tema y navegación inferior operativos.
 - [ ] **F1.3** — Configurar motor SQLite local, runner de migraciones `V1` y tabla `app_settings` (`sqlite-persistence`, `src/app/core/database/`). *Hecho*: DB inicializa offline con migración `V1` cubierta por test.
 
@@ -64,3 +64,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | Fecha | Paso / Versión | Resumen | Qué sigue |
 | :--- | :--- | :--- | :--- |
 | 2026-12-16 | Doc inicial (`v0.0.0`) | Estructura modular, reglas `AGENTS.md`, diseño, 8 skills y plan creados | Planificar e iniciar F1 (`/plan F1`) |
+| 2026-12-16 | `F1.1` | Proyecto Angular 21 + Tailwind v3 + Vitest + Capacitor 7 Android inicializado, compilado y sincronizado | Implementar temas Día/Noche y shell ergonómico (`F1.2`) |
