@@ -30,7 +30,7 @@ description: "Usar al configurar SQLite local, crear o modificar migraciones ver
 
 ## Criterios de aceptación
 
-- [ ] Conexión SQLite inicializa offline con `PRAGMA foreign_keys = ON`.
-- [ ] `MigrationRunner` aplica migraciones pendientes en orden e impide re-ejecutar versiones ya registradas.
-- [ ] `app_settings` permite leer y escribir preferencias (tema, fecha de nacimiento, vencimientos FIFO) sin usar `localStorage`.
-- [ ] Tests unitarios verifican idempotencia de migraciones y rollback ante error SQL.
+- [x] Conexión SQLite inicializa offline con `PRAGMA foreign_keys = ON`.
+- [x] `MigrationRunner` aplica migraciones pendientes en orden e impide re-ejecutar versiones ya registradas.
+- [x] `app_settings` permite leer y escribir preferencias (tema, fecha de nacimiento, vencimientos FIFO) sin usar `localStorage`.
+- [x] Tests unitarios verifican idempotencia de migraciones y rollback ante error SQL.

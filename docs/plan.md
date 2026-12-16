@@ -8,7 +8,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 
 | ID de fase | Nombre | Versión | Estado | % de avance |
 | :--- | :--- | :--- | :--- | :--- |
-| F1 | Fundación, Temas Día/Noche y Motor SQLite | v0.1.0 | [~] | 100% |
+| F1 | Fundación, Temas Día/Noche y Motor SQLite | v0.1.0 | [x] | 100% |
 | F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [ ] | 0% |
 | F3 | Pañales y Molestias Maternas | v0.3.0 | [ ] | 0% |
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [ ] | 0% |
@@ -67,3 +67,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | `F1.1` | Proyecto Angular 21 + Tailwind v3 + Vitest + Capacitor 7 Android inicializado, compilado y sincronizado | Implementar temas Día/Noche y shell ergonómico (`F1.2`) |
 | 2026-12-16 | `F1.2` | Tokens Día Pastel / Noche Cálido, `ThemeService`, componentes `shared/` y shell con navegación inferior implementados | Configurar motor SQLite local, migración `V1` y `app_settings` (`F1.3`) |
 | 2026-12-16 | `F1.3` | Motor SQLite (`@capacitor-community/sqlite` + `jeep-sqlite`), `MigrationRunner` `V1`, `AppSettingsRepository` y tests `sql.js` completados | Cerrar Fase F1 (`v0.1.0`) |
+| 2026-12-16 | Cierre F1 (`v0.1.0`) | Fundación Angular 21 + Tailwind v3 + Capacitor 7, temas Día/Noche y persistencia SQLite `V1` cerrados | Planificar Fase F2 (`/plan F2`) |
