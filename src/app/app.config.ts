@@ -12,6 +12,8 @@ import { SQL_DATABASE_PORT, SqlDatabasePort } from './core/database/sql-database
 import { SqliteService } from './core/database/sqlite.service';
 import { AppTheme } from './core/theme/theme.model';
 import { ThemeService } from './core/theme/theme.service';
+import { DiapersRepository } from './features/diapers/data/diapers.repository';
+import { DiapersService } from './features/diapers/services/diapers.service';
 import { NursingRepository } from './features/nursing/data/nursing.repository';
 import { NursingTimerService } from './features/nursing/services/nursing-timer.service';
 
@@ -30,11 +32,17 @@ export const appConfig: ApplicationConfig = {
       useFactory: (db: SqlDatabasePort) => new NursingRepository(db),
       deps: [SQL_DATABASE_PORT],
     },
+    {
+      provide: DiapersRepository,
+      useFactory: (db: SqlDatabasePort) => new DiapersRepository(db),
+      deps: [SQL_DATABASE_PORT],
+    },
     provideAppInitializer(async () => {
       const sqlite = inject(SqliteService);
       const settingsRepo = inject(AppSettingsRepository);
       const themeService = inject(ThemeService);
       const nursingTimer = inject(NursingTimerService);
+      const diapersService = inject(DiapersService);
 
       await sqlite.initialize();
       themeService.attachStorage({
@@ -47,7 +55,7 @@ export const appConfig: ApplicationConfig = {
         },
       });
       await themeService.hydrate();
-      await nursingTimer.initialize();
+      await Promise.all([nursingTimer.initialize(), diapersService.initialize()]);
     }),
   ],
 };

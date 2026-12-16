@@ -10,7 +10,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | :--- | :--- | :--- | :--- | :--- |
 | F1 | Fundación, Temas Día/Noche y Motor SQLite | v0.1.0 | [x] | 100% |
 | F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [x] | 100% |
-| F3 | Pañales y Molestias Maternas | v0.3.0 | [ ] | 0% |
+| F3 | Pañales y Molestias Maternas | v0.3.0 | [~] | 50% |
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [ ] | 0% |
 | F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [ ] | 0% |
 | F6 | Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp | v0.6.0 | [ ] | 0% |
@@ -32,7 +32,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 
 ## F3 — Pañales y Molestias Maternas (`v0.3.0`)
 
-- [ ] **F3.1** — Implementar migración, dominio, repositorio y registro a un toque de pañales con guía orientativa neonatal (`diapers`, `sqlite-persistence`, `src/app/domain/diapers/`, `src/app/features/diapers/`). *Hecho*: alta a un toque, ABM, guía no diagnóstica y tests en verde.
+- [x] **F3.1** — Implementar migración, dominio, repositorio y registro a un toque de pañales con guía orientativa neonatal (`diapers`, `sqlite-persistence`, `src/app/domain/diapers/`, `src/app/features/diapers/`). *Hecho*: alta a un toque, ABM, guía no diagnóstica y tests en verde.
 - [ ] **F3.2** — Implementar migración, dominio, repositorio y UI de molestias maternas por pecho, tipo e intensidad (`maternal-discomfort`, `sqlite-persistence`, `src/app/domain/discomforts/`, `src/app/features/discomforts/`). *Hecho*: CRUD y agrupación de molestias cubiertos por tests.
 
 ## F4 — Resumen de "Hoy" y Respaldo Local JSON — MVP Clínica (`v0.4.0`)
@@ -72,3 +72,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | `F2.2` | `NursingRepository` transaccional, `NursingTimerService` (Signals + `visibilitychange`) y tests de integración SQLite completados | Construir pantalla de Inicio, toma activa y ABM manual (`F2.3`) |
 | 2026-12-16 | `F2.3` | `HomePageComponent`, `LiveTimerBannerComponent`, `SideBalanceBarComponent`, historial y `NursingSessionSheetComponent` completados | Cerrar Fase F2 (`v0.2.0`) |
 | 2026-12-16 | Cierre F2 (`v0.2.0`) | Módulo de lactancia a pecho natural, migración `V2`, cronómetro persistente y ABM manual cerrados | Planificar Fase F3 (`/plan F3`) |
+| 2026-12-16 | `F3.1` | Migración `V3` (`diaper_changes`), dominio puro, registro a 1 toque y guía orientativa neonatal completados | Implementar módulo de molestias maternas (`F3.2`) |

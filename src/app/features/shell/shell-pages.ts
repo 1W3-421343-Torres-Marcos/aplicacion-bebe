@@ -1,13 +1,24 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NursingSession } from '../../domain/breastfeeding/breastfeeding.model';
+import { DiaperChange, DiaperType } from '../../domain/diapers/diapers.model';
 import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
 import { ModuleCardComponent } from '../../shared/components/module-card/module-card.component';
+import { DiaperGuideCardComponent } from '../diapers/components/diaper-guide-card.component';
+import { DiaperHistoryListComponent } from '../diapers/components/diaper-history-list.component';
+import { DiaperQuickBarComponent } from '../diapers/components/diaper-quick-bar.component';
+import {
+  DiaperSavedEvent,
+  DiaperSheetComponent,
+} from '../diapers/components/diaper-sheet.component';
+import { DiapersService } from '../diapers/services/diapers.service';
 import { NursingHistoryListComponent } from '../nursing/components/nursing-history-list.component';
 import {
   NursingSessionSavedEvent,
   NursingSessionSheetComponent,
 } from '../nursing/components/nursing-session-sheet.component';
 import { NursingTimerService } from '../nursing/services/nursing-timer.service';
+
+type LogSectionTab = 'nursing' | 'diapers' | 'discomforts';
 
 @Component({
   selector: 'app-log-page',
@@ -16,6 +27,10 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
     ModuleCardComponent,
     NursingHistoryListComponent,
     NursingSessionSheetComponent,
+    DiaperQuickBarComponent,
+    DiaperGuideCardComponent,
+    DiaperHistoryListComponent,
+    DiaperSheetComponent,
     BottomSheetComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,37 +38,138 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
     <div class="space-y-4">
       <div class="flex items-center justify-between gap-3">
         <h1 class="font-heading text-2xl font-bold text-primary">Registro</h1>
+        @if (activeTab() === 'nursing') {
+          <button
+            type="button"
+            (click)="openCreate()"
+            class="min-h-[48px] px-4 rounded-2xl bg-nursing text-primary font-bold text-sm"
+          >
+            + Nueva toma
+          </button>
+        } @else if (activeTab() === 'diapers') {
+          <button
+            type="button"
+            (click)="openDiaperCreate()"
+            class="min-h-[48px] px-4 rounded-2xl bg-diapers text-primary font-bold text-sm"
+          >
+            + Pañal detalle
+          </button>
+        }
+      </div>
+
+      <div class="grid grid-cols-3 gap-2" role="tablist" aria-label="Secciones de registro">
         <button
           type="button"
-          (click)="openCreate()"
-          class="min-h-[48px] px-4 rounded-2xl bg-nursing text-primary font-bold text-sm"
+          role="tab"
+          [attr.aria-selected]="activeTab() === 'nursing'"
+          (click)="activeTab.set('nursing')"
+          class="min-h-[48px] px-2 rounded-2xl border text-xs sm:text-sm font-semibold transition-colors"
+          [class]="
+            activeTab() === 'nursing'
+              ? 'bg-card border-2 border-nursing text-primary shadow-card'
+              : 'bg-app border-subtle text-muted'
+          "
         >
-          + Nueva toma
+          Lactancia
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab() === 'diapers'"
+          (click)="activeTab.set('diapers')"
+          class="min-h-[48px] px-2 rounded-2xl border text-xs sm:text-sm font-semibold transition-colors"
+          [class]="
+            activeTab() === 'diapers'
+              ? 'bg-card border-2 border-diapers text-primary shadow-card'
+              : 'bg-app border-subtle text-muted'
+          "
+        >
+          Pañales
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab() === 'discomforts'"
+          (click)="activeTab.set('discomforts')"
+          class="min-h-[48px] px-2 rounded-2xl border text-xs sm:text-sm font-semibold transition-colors"
+          [class]="
+            activeTab() === 'discomforts'
+              ? 'bg-card border-2 border-discomfort text-primary shadow-card'
+              : 'bg-app border-subtle text-muted'
+          "
+        >
+          Molestias
         </button>
       </div>
 
-      <app-module-card
-        title="Historial de lactancia"
-        subtitle="Todas las tomas a pecho natural registradas"
-        accent="nursing"
-      >
-        <app-nursing-history-list
-          [sessions]="nursingTimer.sessions()"
-          [nowMs]="nursingTimer.nowMs()"
-          (editRequested)="openEdit($event)"
-          (deleteRequested)="requestDelete($event)"
-        />
-      </app-module-card>
+      @switch (activeTab()) {
+        @case ('nursing') {
+          <app-module-card
+            title="Historial de lactancia"
+            subtitle="Todas las tomas a pecho natural registradas"
+            accent="nursing"
+          >
+            <app-nursing-history-list
+              [sessions]="nursingTimer.sessions()"
+              [nowMs]="nursingTimer.nowMs()"
+              (editRequested)="openEdit($event)"
+              (deleteRequested)="requestDelete($event)"
+            />
+          </app-module-card>
+        }
+        @case ('diapers') {
+          <app-module-card
+            title="Registro rápido de pañales"
+            [subtitle]="
+              'Hoy: ' +
+              diapersService.todayCounts().wetCount +
+              ' pis · ' +
+              diapersService.todayCounts().dirtyCount +
+              ' caca'
+            "
+            accent="diapers"
+          >
+            <app-diaper-quick-bar
+              [lastQuickChange]="diapersService.lastQuickCreatedChange()"
+              (quickLogged)="onQuickDiaper($event)"
+              (detailRequested)="openDiaperEdit($event)"
+            />
+          </app-module-card>
 
-      <app-module-card
-        title="Pañales y molestias"
-        subtitle="Próximos módulos en Fase F3"
-        accent="diapers"
-      >
-        <p class="text-sm text-muted">
-          Acá se sumará el registro rápido de un toque para pañales y molestias maternas.
-        </p>
-      </app-module-card>
+          <app-diaper-guide-card
+            [guide]="diapersService.activeGuide()"
+            [todayWetCount]="diapersService.todayCounts().wetCount"
+            [birthAtMs]="diapersService.babyBirthAtMs()"
+            [selectedDay]="diapersService.activeGuideDay()"
+            (manualDaySelected)="diapersService.setManualGuideDay($event)"
+            (birthDateChanged)="onBirthDateChanged($event)"
+          />
+
+          <app-module-card
+            title="Historial de pañales"
+            subtitle="Editá hora, cantidad, color o eliminá registros"
+            accent="diapers"
+          >
+            <app-diaper-history-list
+              [changes]="diapersService.changes()"
+              [nowMs]="diapersService.nowMs()"
+              (editRequested)="openDiaperEdit($event)"
+              (deleteRequested)="requestDeleteDiaper($event)"
+            />
+          </app-module-card>
+        }
+        @case ('discomforts') {
+          <app-module-card
+            title="Molestias maternas"
+            subtitle="Próximo módulo en F3.2"
+            accent="discomfort"
+          >
+            <p class="text-sm text-muted">
+              Acá vas a poder registrar molestias por pecho afectado, tipo e intensidad.
+            </p>
+          </app-module-card>
+        }
+      }
     </div>
 
     <app-nursing-session-sheet
@@ -61,6 +177,13 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
       [editingSession]="editingSession()"
       (closed)="closeSheet()"
       (saved)="onSave($event)"
+    />
+
+    <app-diaper-sheet
+      [open]="diaperSheetOpen()"
+      [editingChange]="editingDiaper()"
+      (closed)="closeDiaperSheet()"
+      (saved)="onSaveDiaper($event)"
     />
 
     <app-bottom-sheet
@@ -90,14 +213,49 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
         </div>
       </div>
     </app-bottom-sheet>
+
+    <app-bottom-sheet
+      [open]="deletingDiaper() !== null"
+      title="Eliminar pañal"
+      (closed)="cancelDeleteDiaper()"
+    >
+      <div class="space-y-4">
+        <p class="text-sm text-muted">
+          ¿Querés eliminar este pañal? Los conteos del día se recalcularán al instante.
+        </p>
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            (click)="cancelDeleteDiaper()"
+            class="min-h-[52px] rounded-2xl border border-subtle bg-app text-primary font-semibold text-sm"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="confirmDeleteDiaper()"
+            class="min-h-[52px] rounded-2xl bg-discomfort text-primary font-bold text-sm"
+          >
+            Sí, eliminar
+          </button>
+        </div>
+      </div>
+    </app-bottom-sheet>
   `,
 })
 export class LogPageComponent {
   protected readonly nursingTimer = inject(NursingTimerService);
+  protected readonly diapersService = inject(DiapersService);
+
+  protected readonly activeTab = signal<LogSectionTab>('nursing');
 
   protected readonly sheetOpen = signal<boolean>(false);
   protected readonly editingSession = signal<NursingSession | null>(null);
   protected readonly deletingSession = signal<NursingSession | null>(null);
+
+  protected readonly diaperSheetOpen = signal<boolean>(false);
+  protected readonly editingDiaper = signal<DiaperChange | null>(null);
+  protected readonly deletingDiaper = signal<DiaperChange | null>(null);
 
   protected openCreate(): void {
     this.editingSession.set(null);
@@ -137,6 +295,50 @@ export class LogPageComponent {
     if (target) {
       await this.nursingTimer.removeFeeding(target.id);
     }
+  }
+
+  protected onQuickDiaper(type: DiaperType): void {
+    void this.diapersService.quickLog(type);
+  }
+
+  protected openDiaperCreate(): void {
+    this.editingDiaper.set(null);
+    this.diaperSheetOpen.set(true);
+  }
+
+  protected openDiaperEdit(change: DiaperChange): void {
+    this.editingDiaper.set(change);
+    this.diaperSheetOpen.set(true);
+  }
+
+  protected closeDiaperSheet(): void {
+    this.diaperSheetOpen.set(false);
+    this.editingDiaper.set(null);
+  }
+
+  protected async onSaveDiaper(event: DiaperSavedEvent): Promise<void> {
+    await this.diapersService.saveChange(event.input, event.existingId);
+    this.closeDiaperSheet();
+  }
+
+  protected requestDeleteDiaper(change: DiaperChange): void {
+    this.deletingDiaper.set(change);
+  }
+
+  protected cancelDeleteDiaper(): void {
+    this.deletingDiaper.set(null);
+  }
+
+  protected async confirmDeleteDiaper(): Promise<void> {
+    const target = this.deletingDiaper();
+    this.deletingDiaper.set(null);
+    if (target) {
+      await this.diapersService.removeChange(target.id);
+    }
+  }
+
+  protected onBirthDateChanged(birthAtMs: number | null): void {
+    void this.diapersService.setBabyBirthDate(birthAtMs);
   }
 }
 

@@ -7,9 +7,16 @@ import {
   formatTimerMmSs,
 } from '../../domain/breastfeeding/breastfeeding.formatter';
 import { BreastSide, NursingSession } from '../../domain/breastfeeding/breastfeeding.model';
+import { DiaperChange, DiaperType } from '../../domain/diapers/diapers.model';
 import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
 import { ModuleCardComponent } from '../../shared/components/module-card/module-card.component';
 import { SideBalanceBarComponent } from '../../shared/components/side-balance-bar/side-balance-bar.component';
+import { DiaperQuickBarComponent } from '../diapers/components/diaper-quick-bar.component';
+import {
+  DiaperSavedEvent,
+  DiaperSheetComponent,
+} from '../diapers/components/diaper-sheet.component';
+import { DiapersService } from '../diapers/services/diapers.service';
 import { NursingHistoryListComponent } from '../nursing/components/nursing-history-list.component';
 import {
   NursingSessionSavedEvent,
@@ -25,6 +32,8 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
     SideBalanceBarComponent,
     NursingHistoryListComponent,
     NursingSessionSheetComponent,
+    DiaperQuickBarComponent,
+    DiaperSheetComponent,
     BottomSheetComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -151,6 +160,27 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
       }
 
       <app-module-card
+        title="Pañales de hoy"
+        [subtitle]="diapersSummarySubtitle()"
+        accent="diapers"
+      >
+        <div class="space-y-3">
+          <app-diaper-quick-bar
+            [lastQuickChange]="diapersService.lastQuickCreatedChange()"
+            (quickLogged)="onQuickDiaper($event)"
+            (detailRequested)="openDiaperEdit($event)"
+          />
+          <button
+            type="button"
+            (click)="openDiaperCreate()"
+            class="w-full min-h-[44px] px-4 rounded-2xl bg-app border border-subtle text-xs font-semibold text-muted hover:text-primary"
+          >
+            Registrar pañal con hora o detalle
+          </button>
+        </div>
+      </app-module-card>
+
+      <app-module-card
         title="Balance de hoy"
         subtitle="Proporción Izquierdo vs. Derecho"
         accent="nursing"
@@ -178,6 +208,13 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
       [editingSession]="editingSession()"
       (closed)="closeSheet()"
       (saved)="onSaveManual($event)"
+    />
+
+    <app-diaper-sheet
+      [open]="diaperSheetOpen()"
+      [editingChange]="editingDiaper()"
+      (closed)="closeDiaperSheet()"
+      (saved)="onSaveDiaper($event)"
     />
 
     <app-bottom-sheet
@@ -211,11 +248,15 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
 })
 export class HomePageComponent {
   protected readonly nursingTimer = inject(NursingTimerService);
+  protected readonly diapersService = inject(DiapersService);
 
   protected readonly liveNotes = signal<string>('');
   protected readonly sheetOpen = signal<boolean>(false);
   protected readonly editingSession = signal<NursingSession | null>(null);
   protected readonly deletingSession = signal<NursingSession | null>(null);
+
+  protected readonly diaperSheetOpen = signal<boolean>(false);
+  protected readonly editingDiaper = signal<DiaperChange | null>(null);
 
   protected readonly activeMetrics = this.nursingTimer.activeMetrics;
   protected readonly statusSummary = this.nursingTimer.statusSummary;
@@ -236,6 +277,12 @@ export class HomePageComponent {
       ? formatSideLabelEs(status.lastInitialSide).toLowerCase()
       : 'izquierdo';
     return `Última toma ${elapsed} · empezó con ${side}`;
+  });
+
+  protected readonly diapersSummarySubtitle = computed(() => {
+    const counts = this.diapersService.todayCounts();
+    const guide = this.diapersService.activeGuide();
+    return `Pis: ${counts.wetCount} · Caca: ${counts.dirtyCount} (Ref. ${guide.dayLabel}: ${guide.expectedWetLabel})`;
   });
 
   protected readonly activeSubtitle = computed(() => {
@@ -334,5 +381,29 @@ export class HomePageComponent {
     if (target) {
       await this.nursingTimer.removeFeeding(target.id);
     }
+  }
+
+  protected onQuickDiaper(type: DiaperType): void {
+    void this.diapersService.quickLog(type);
+  }
+
+  protected openDiaperCreate(): void {
+    this.editingDiaper.set(null);
+    this.diaperSheetOpen.set(true);
+  }
+
+  protected openDiaperEdit(change: DiaperChange): void {
+    this.editingDiaper.set(change);
+    this.diaperSheetOpen.set(true);
+  }
+
+  protected closeDiaperSheet(): void {
+    this.diaperSheetOpen.set(false);
+    this.editingDiaper.set(null);
+  }
+
+  protected async onSaveDiaper(event: DiaperSavedEvent): Promise<void> {
+    await this.diapersService.saveChange(event.input, event.existingId);
+    this.closeDiaperSheet();
   }
 }
