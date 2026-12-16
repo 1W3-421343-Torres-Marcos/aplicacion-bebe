@@ -1,0 +1,66 @@
+# Plan de Proyecto — emma-app
+
+Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño técnico detallado se genera bajo demanda con `/plan <fase>`.
+
+**Estados**: `[ ]` pendiente · `[~]` en curso · `[x]` completada
+
+## Resumen de Fases
+
+| ID de fase | Nombre | Versión | Estado | % de avance |
+| :--- | :--- | :--- | :--- | :--- |
+| F1 | Fundación, Temas Día/Noche y Motor SQLite | v0.1.0 | [ ] | 0% |
+| F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [ ] | 0% |
+| F3 | Pañales y Molestias Maternas | v0.3.0 | [ ] | 0% |
+| F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [ ] | 0% |
+| F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [ ] | 0% |
+| F6 | Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp | v0.6.0 | [ ] | 0% |
+| F7 | Peso, Consultas, Sueño y Release Estable | v1.0.0 | [ ] | 0% |
+
+---
+
+## F1 — Fundación, Temas Día/Noche y Motor SQLite (`v0.1.0`)
+
+- [ ] **F1.1** — Inicializar proyecto Angular 19 + Tailwind CSS + Vitest + Capacitor Android (`package.json`, `capacitor.config.ts`, `tailwind.config.js`). *Hecho*: la app compila, los tests base corren y sincroniza Android.
+- [ ] **F1.2** — Implementar sistema de temas Día/Noche con CSS variables y shell ergonómico con barra inferior (`docs/design.md`, `src/styles/`, `src/app/core/theme/`, `src/app/shared/`). *Hecho*: cambio de tema y navegación inferior operativos.
+- [ ] **F1.3** — Configurar motor SQLite local, runner de migraciones `V1` y tabla `app_settings` (`sqlite-persistence`, `src/app/core/database/`). *Hecho*: DB inicializa offline con migración `V1` cubierta por test.
+
+## F2 — Lactancia a Pecho Natural y Cronómetro Persistente (`v0.2.0`)
+
+- [ ] **F2.1** — Crear migración y dominio puro de sesiones/segmentos de pecho, duraciones, balance y pecho sugerido (`breastfeeding`, `sqlite-persistence`, `src/app/domain/breastfeeding/`). *Hecho*: tests unitarios validan cálculos, cambios de lado y próximo pecho.
+- [ ] **F2.2** — Implementar repositorio SQLite y estado reactivo del cronómetro persistente basado en `started_at` en disco (`breastfeeding`, `src/app/features/nursing/`). *Hecho*: cronómetro conserva exactitud tras recargar o suspender la app.
+- [ ] **F2.3** — Construir pantalla de Inicio (última toma y pecho a ofrecer) y UI de toma activa + ABM manual (`breastfeeding`, `docs/design.md`, `src/app/features/home/`, `src/app/features/nursing/`). *Hecho*: registro a una mano, cambio de lado y edición/borrado funcionales.
+
+## F3 — Pañales y Molestias Maternas (`v0.3.0`)
+
+- [ ] **F3.1** — Implementar migración, dominio, repositorio y registro a un toque de pañales con guía orientativa neonatal (`diapers`, `sqlite-persistence`, `src/app/domain/diapers/`, `src/app/features/diapers/`). *Hecho*: alta a un toque, ABM, guía no diagnóstica y tests en verde.
+- [ ] **F3.2** — Implementar migración, dominio, repositorio y UI de molestias maternas por pecho, tipo e intensidad (`maternal-discomfort`, `sqlite-persistence`, `src/app/domain/discomforts/`, `src/app/features/discomforts/`). *Hecho*: CRUD y agrupación de molestias cubiertos por tests.
+
+## F4 — Resumen de "Hoy" y Respaldo Local JSON — MVP Clínica (`v0.4.0`)
+
+- [ ] **F4.1** — Desarrollar agregador puro por rango local y vista de Resumen de "Hoy" con estado actual, totales, balance I/D y molestias (`summaries-export`, `src/app/domain/summaries/`, `src/app/features/summaries/`). *Hecho*: métricas de "Hoy" se recalculan dinámicamente al editar o borrar registros.
+- [ ] **F4.2** — Implementar validador puro, exportación e importación transaccional de Backup/Restore JSON (`backup-restore`, `sqlite-persistence`, `src/app/domain/backup/`, `src/app/features/backup/`). *Hecho*: backup y restauración atómica con rollback verificados por tests.
+
+## F5 — Sacaleches, Banco de Leche FIFO y Mamadera (`v0.5.0`)
+
+- [ ] **F5.1** — Crear migración y dominio puro para extracciones, vencimientos orientativos y motor de consumo FIFO (`milk-bank`, `sqlite-persistence`, `src/app/domain/milk-bank/`). *Hecho*: tests validan FIFO estricto, vencimientos y restitución al borrar tomas.
+- [ ] **F5.2** — Construir repositorios y UI de extracción con sacaleches e inventario de banco de leche con descongelado/descarte (`milk-bank`, `docs/design.md`, `src/app/features/milk-bank/`). *Hecho*: carga de lotes y vista de stock FIFO con alertas operativas.
+- [ ] **F5.3** — Implementar registro y ABM de tomas en mamadera descontando stock FIFO o fórmula (`milk-bank`, `src/app/features/milk-bank/`). *Hecho*: descuento y devolución transaccional de lotes funcionando.
+
+## F6 — Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp (`v0.6.0`)
+
+- [ ] **F6.1** — Extender resúmenes a 7 y 30 días sumando ml extraídos/mamadera y gráficos SVG de tendencia diaria (`summaries-export`, `docs/design.md`, `src/app/domain/summaries/`, `src/app/features/summaries/`). *Hecho*: selector Hoy/7d/30d y gráficos adaptados a Día/Noche probados.
+- [ ] **F6.2** — Implementar formateador puro y botón "Copiar resumen" al portapapeles listo para WhatsApp/pediatra (`summaries-export`, `src/app/domain/summaries/`, `src/app/features/summaries/`). *Hecho*: texto estructurado copiado correctamente y cubierto por tests.
+
+## F7 — Peso, Consultas, Sueño y Release Estable (`v1.0.0`)
+
+- [ ] **F7.1** — Implementar migración, dominio y UI de peso en gramos y consultas pediátricas integrados al backup JSON (`growth-sleep`, `backup-restore`, `sqlite-persistence`, `src/app/features/growth-sleep/`). *Hecho*: registros de peso/consultas operativos e incluidos en backup/restore.
+- [ ] **F7.2** — Implementar registro de sueño con cronómetro persistente (`started_at`) y notas rápidas/medicación (`growth-sleep`, `src/app/domain/growth-sleep/`, `src/app/features/growth-sleep/`). *Hecho*: cronómetro de sueño sobrevive suspensión y notas rápidas persisten.
+- [ ] **F7.3** — Realizar auditoría offline/UX, suite completa de regresión y build APK Android de release (`docs/design.md`, `android/`). *Hecho*: 100% de tests verdes, backup completo validado y APK `v1.0.0` generada.
+
+---
+
+## Registro de avance
+
+| Fecha | Paso / Versión | Resumen | Qué sigue |
+| :--- | :--- | :--- | :--- |
+| 2026-12-16 | Doc inicial (`v0.0.0`) | Estructura modular, reglas `AGENTS.md`, diseño, 8 skills y plan creados | Planificar e iniciar F1 (`/plan F1`) |
