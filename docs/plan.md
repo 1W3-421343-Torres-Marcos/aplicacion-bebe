@@ -9,7 +9,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | ID de fase | Nombre | Versión | Estado | % de avance |
 | :--- | :--- | :--- | :--- | :--- |
 | F1 | Fundación, Temas Día/Noche y Motor SQLite | v0.1.0 | [x] | 100% |
-| F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [~] | 33% |
+| F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [~] | 67% |
 | F3 | Pañales y Molestias Maternas | v0.3.0 | [ ] | 0% |
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [ ] | 0% |
 | F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [ ] | 0% |
@@ -27,7 +27,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 ## F2 — Lactancia a Pecho Natural y Cronómetro Persistente (`v0.2.0`)
 
 - [x] **F2.1** — Crear migración y dominio puro de sesiones/segmentos de pecho, duraciones, balance y pecho sugerido (`breastfeeding`, `sqlite-persistence`, `src/app/domain/breastfeeding/`). *Hecho*: tests unitarios validan cálculos, cambios de lado y próximo pecho.
-- [ ] **F2.2** — Implementar repositorio SQLite y estado reactivo del cronómetro persistente basado en `started_at` en disco (`breastfeeding`, `src/app/features/nursing/`). *Hecho*: cronómetro conserva exactitud tras recargar o suspender la app.
+- [x] **F2.2** — Implementar repositorio SQLite y estado reactivo del cronómetro persistente basado en `started_at` en disco (`breastfeeding`, `src/app/features/nursing/`). *Hecho*: cronómetro conserva exactitud tras recargar o suspender la app.
 - [ ] **F2.3** — Construir pantalla de Inicio (última toma y pecho a ofrecer) y UI de toma activa + ABM manual (`breastfeeding`, `docs/design.md`, `src/app/features/home/`, `src/app/features/nursing/`). *Hecho*: registro a una mano, cambio de lado y edición/borrado funcionales.
 
 ## F3 — Pañales y Molestias Maternas (`v0.3.0`)
@@ -69,3 +69,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | `F1.3` | Motor SQLite (`@capacitor-community/sqlite` + `jeep-sqlite`), `MigrationRunner` `V1`, `AppSettingsRepository` y tests `sql.js` completados | Cerrar Fase F1 (`v0.1.0`) |
 | 2026-12-16 | Cierre F1 (`v0.1.0`) | Fundación Angular 21 + Tailwind v3 + Capacitor 7, temas Día/Noche y persistencia SQLite `V1` cerrados | Planificar Fase F2 (`/plan F2`) |
 | 2026-12-16 | `F2.1` | Migración `V2` (`nursing_sessions`, `nursing_segments`) y dominio puro de lactancia + tests unitarios completados | Implementar `NursingRepository` y `NursingTimerService` (`F2.2`) |
+| 2026-12-16 | `F2.2` | `NursingRepository` transaccional, `NursingTimerService` (Signals + `visibilitychange`) y tests de integración SQLite completados | Construir pantalla de Inicio, toma activa y ABM manual (`F2.3`) |
