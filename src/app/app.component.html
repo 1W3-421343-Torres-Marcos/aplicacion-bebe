@@ -25,9 +25,15 @@
     </div>
   </header>
 
-  <main class="max-w-lg mx-auto px-4 pt-4 pb-28">
+  <main class="max-w-lg mx-auto px-4 pt-4 pb-36">
     <router-outlet />
   </main>
+
+  <app-live-timer-banner
+    [visible]="showLiveBanner()"
+    [sideLabel]="liveBannerSide()"
+    [elapsedFormatted]="liveBannerElapsed()"
+  />
 
   <app-bottom-nav />
 </div>

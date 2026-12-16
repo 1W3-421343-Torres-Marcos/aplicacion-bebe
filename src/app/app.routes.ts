@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
+import { HomePageComponent } from './features/home/home-page.component';
 import {
-  HomePageComponent,
   LogPageComponent,
   MilkBankPageComponent,
   SummariesPageComponent,

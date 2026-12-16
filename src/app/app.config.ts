@@ -12,6 +12,8 @@ import { SQL_DATABASE_PORT, SqlDatabasePort } from './core/database/sql-database
 import { SqliteService } from './core/database/sqlite.service';
 import { AppTheme } from './core/theme/theme.model';
 import { ThemeService } from './core/theme/theme.service';
+import { NursingRepository } from './features/nursing/data/nursing.repository';
+import { NursingTimerService } from './features/nursing/services/nursing-timer.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -23,10 +25,16 @@ export const appConfig: ApplicationConfig = {
       useFactory: (db: SqlDatabasePort) => new AppSettingsRepository(db),
       deps: [SQL_DATABASE_PORT],
     },
+    {
+      provide: NursingRepository,
+      useFactory: (db: SqlDatabasePort) => new NursingRepository(db),
+      deps: [SQL_DATABASE_PORT],
+    },
     provideAppInitializer(async () => {
       const sqlite = inject(SqliteService);
       const settingsRepo = inject(AppSettingsRepository);
       const themeService = inject(ThemeService);
+      const nursingTimer = inject(NursingTimerService);
 
       await sqlite.initialize();
       themeService.attachStorage({
@@ -39,6 +47,7 @@ export const appConfig: ApplicationConfig = {
         },
       });
       await themeService.hydrate();
+      await nursingTimer.initialize();
     }),
   ],
 };

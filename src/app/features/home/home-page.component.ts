@@ -1,0 +1,338 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { oppositeBreastSide } from '../../domain/breastfeeding/breastfeeding.calculator';
+import {
+  formatDurationShortEs,
+  formatRelativeElapsedEs,
+  formatSideLabelEs,
+  formatTimerMmSs,
+} from '../../domain/breastfeeding/breastfeeding.formatter';
+import { BreastSide, NursingSession } from '../../domain/breastfeeding/breastfeeding.model';
+import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
+import { ModuleCardComponent } from '../../shared/components/module-card/module-card.component';
+import { SideBalanceBarComponent } from '../../shared/components/side-balance-bar/side-balance-bar.component';
+import { NursingHistoryListComponent } from '../nursing/components/nursing-history-list.component';
+import {
+  NursingSessionSavedEvent,
+  NursingSessionSheetComponent,
+} from '../nursing/components/nursing-session-sheet.component';
+import { NursingTimerService } from '../nursing/services/nursing-timer.service';
+
+@Component({
+  selector: 'app-home-page',
+  standalone: true,
+  imports: [
+    ModuleCardComponent,
+    SideBalanceBarComponent,
+    NursingHistoryListComponent,
+    NursingSessionSheetComponent,
+    BottomSheetComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h1 class="font-heading text-2xl font-bold text-primary">Inicio</h1>
+        @if (!activeMetrics()) {
+          <button
+            type="button"
+            (click)="openManualCreate()"
+            class="min-h-[48px] px-4 rounded-2xl bg-card border border-subtle shadow-card text-sm font-semibold text-primary"
+          >
+            + Toma manual
+          </button>
+        }
+      </div>
+
+      @if (nursingTimer.error()) {
+        <div
+          role="alert"
+          class="rounded-2xl bg-card border border-discomfort px-4 py-3 text-sm text-discomfort"
+        >
+          {{ nursingTimer.error() }}
+        </div>
+      }
+
+      @if (activeMetrics(); as live) {
+        <app-module-card
+          title="Toma en curso"
+          [subtitle]="activeSubtitle()"
+          accent="nursing"
+        >
+          <div class="space-y-4">
+            <div class="rounded-2xl bg-app border border-subtle p-4 text-center space-y-2">
+              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                Pecho actual: {{ currentSideLabel() }}
+              </p>
+              <p class="font-heading text-[36px] leading-[40px] font-bold text-primary tabular-nums">
+                {{ totalTimerText() }}
+              </p>
+              <div class="flex items-center justify-center gap-4 text-xs text-muted tabular-nums">
+                <span>Este lado: {{ activeSegmentTimerText() }}</span>
+                <span>Izq: {{ leftLiveText() }} · Der: {{ rightLiveText() }}</span>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="live-nursing-note" class="block text-xs font-semibold text-muted">
+                Nota de la toma (opcional)
+              </label>
+              <input
+                id="live-nursing-note"
+                type="text"
+                maxlength="300"
+                [value]="liveNotes()"
+                (input)="onLiveNotesInput($event)"
+                placeholder="Ej: buen agarre, sin dolor"
+                class="w-full min-h-[48px] px-3.5 rounded-2xl bg-app border border-subtle text-sm text-primary"
+              />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                (click)="onSwitchSide()"
+                class="min-h-[56px] px-4 rounded-2xl border-2 border-nursing bg-card text-primary font-semibold text-base"
+              >
+                Cambiar a {{ oppositeSideLabel() }}
+              </button>
+              <button
+                type="button"
+                (click)="onStopFeeding()"
+                class="min-h-[56px] px-4 rounded-2xl bg-nursing text-primary font-bold text-base"
+              >
+                Finalizar toma
+              </button>
+            </div>
+          </div>
+        </app-module-card>
+      } @else {
+        <app-module-card
+          [title]="nextSideTitle()"
+          [subtitle]="lastFeedingSubtitle()"
+          accent="nursing"
+        >
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                (click)="onStartFeeding('left')"
+                class="min-h-[56px] px-4 rounded-2xl font-semibold text-base transition-colors"
+                [class]="
+                  suggestedNextSide() === 'left'
+                    ? 'bg-nursing text-primary font-bold'
+                    : 'bg-app border border-subtle text-primary'
+                "
+              >
+                Iniciar Izquierdo
+              </button>
+              <button
+                type="button"
+                (click)="onStartFeeding('right')"
+                class="min-h-[56px] px-4 rounded-2xl font-semibold text-base transition-colors"
+                [class]="
+                  suggestedNextSide() === 'right'
+                    ? 'bg-nursing text-primary font-bold'
+                    : 'bg-app border border-subtle text-primary'
+                "
+              >
+                Iniciar Derecho
+              </button>
+            </div>
+
+            <button
+              type="button"
+              (click)="openManualCreate()"
+              class="w-full min-h-[48px] px-4 rounded-2xl bg-app border border-subtle text-sm font-semibold text-muted hover:text-primary"
+            >
+              Cargar toma manual
+            </button>
+          </div>
+        </app-module-card>
+      }
+
+      <app-module-card
+        title="Balance de hoy"
+        subtitle="Proporción Izquierdo vs. Derecho"
+        accent="nursing"
+      >
+        <app-side-balance-bar [balance]="nursingTimer.todaySideBalance()" />
+      </app-module-card>
+
+      <app-module-card
+        title="Últimas tomas"
+        subtitle="Tocá editar o borrar para corregir cualquier registro"
+        accent="nursing"
+      >
+        <app-nursing-history-list
+          [sessions]="nursingTimer.sessions()"
+          [nowMs]="nursingTimer.nowMs()"
+          [maxItems]="5"
+          (editRequested)="openEdit($event)"
+          (deleteRequested)="requestDelete($event)"
+        />
+      </app-module-card>
+    </div>
+
+    <app-nursing-session-sheet
+      [open]="sheetOpen()"
+      [editingSession]="editingSession()"
+      (closed)="closeSheet()"
+      (saved)="onSaveManual($event)"
+    />
+
+    <app-bottom-sheet
+      [open]="deletingSession() !== null"
+      title="Eliminar toma"
+      (closed)="cancelDelete()"
+    >
+      <div class="space-y-4">
+        <p class="text-sm text-muted">
+          ¿Querés borrar esta toma? Los indicadores y el próximo pecho sugerido se recalcularán automáticamente.
+        </p>
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            (click)="cancelDelete()"
+            class="min-h-[52px] rounded-2xl border border-subtle bg-app text-primary font-semibold text-sm"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="confirmDelete()"
+            class="min-h-[52px] rounded-2xl bg-discomfort text-primary font-bold text-sm"
+          >
+            Sí, eliminar
+          </button>
+        </div>
+      </div>
+    </app-bottom-sheet>
+  `,
+})
+export class HomePageComponent {
+  protected readonly nursingTimer = inject(NursingTimerService);
+
+  protected readonly liveNotes = signal<string>('');
+  protected readonly sheetOpen = signal<boolean>(false);
+  protected readonly editingSession = signal<NursingSession | null>(null);
+  protected readonly deletingSession = signal<NursingSession | null>(null);
+
+  protected readonly activeMetrics = this.nursingTimer.activeMetrics;
+  protected readonly statusSummary = this.nursingTimer.statusSummary;
+
+  protected readonly suggestedNextSide = computed(() => this.statusSummary().suggestedNextSide);
+
+  protected readonly nextSideTitle = computed(
+    () => `Ofrecer pecho ${formatSideLabelEs(this.suggestedNextSide())}`,
+  );
+
+  protected readonly lastFeedingSubtitle = computed(() => {
+    const status = this.statusSummary();
+    if (!status.lastCompletedSession || status.timeSinceLastStartMs === null) {
+      return 'Sin tomas registradas todavía. Tocá un pecho para empezar.';
+    }
+    const elapsed = formatRelativeElapsedEs(status.timeSinceLastStartMs);
+    const side = status.lastInitialSide
+      ? formatSideLabelEs(status.lastInitialSide).toLowerCase()
+      : 'izquierdo';
+    return `Última toma ${elapsed} · empezó con ${side}`;
+  });
+
+  protected readonly activeSubtitle = computed(() => {
+    const live = this.activeMetrics();
+    if (!live) {
+      return '';
+    }
+    return `Empezó con ${formatSideLabelEs(live.initialSide).toLowerCase()}`;
+  });
+
+  protected readonly currentSideLabel = computed(() => {
+    const live = this.activeMetrics();
+    return live ? formatSideLabelEs(live.currentSide) : '';
+  });
+
+  protected readonly oppositeSideLabel = computed(() => {
+    const live = this.activeMetrics();
+    return live ? formatSideLabelEs(oppositeBreastSide(live.currentSide)) : '';
+  });
+
+  protected readonly totalTimerText = computed(() => {
+    const live = this.activeMetrics();
+    return live ? formatTimerMmSs(live.totalDurationMs) : '00:00';
+  });
+
+  protected readonly activeSegmentTimerText = computed(() => {
+    const live = this.activeMetrics();
+    return live ? formatTimerMmSs(live.activeSegmentDurationMs) : '00:00';
+  });
+
+  protected readonly leftLiveText = computed(() => {
+    const live = this.activeMetrics();
+    return live ? formatDurationShortEs(live.leftDurationMs) : '0 s';
+  });
+
+  protected readonly rightLiveText = computed(() => {
+    const live = this.activeMetrics();
+    return live ? formatDurationShortEs(live.rightDurationMs) : '0 s';
+  });
+
+  protected onStartFeeding(side: BreastSide): void {
+    this.liveNotes.set('');
+    void this.nursingTimer.startFeeding(side);
+  }
+
+  protected onSwitchSide(): void {
+    void this.nursingTimer.switchSide();
+  }
+
+  protected onStopFeeding(): void {
+    const notes = this.liveNotes().trim();
+    this.liveNotes.set('');
+    void this.nursingTimer.stopFeeding(notes.length > 0 ? notes : null);
+  }
+
+  protected onLiveNotesInput(event: Event): void {
+    const target = event.target as HTMLInputElement;
+    this.liveNotes.set(target.value);
+  }
+
+  protected openManualCreate(): void {
+    this.editingSession.set(null);
+    this.sheetOpen.set(true);
+  }
+
+  protected openEdit(session: NursingSession): void {
+    this.editingSession.set(session);
+    this.sheetOpen.set(true);
+  }
+
+  protected closeSheet(): void {
+    this.sheetOpen.set(false);
+    this.editingSession.set(null);
+  }
+
+  protected async onSaveManual(event: NursingSessionSavedEvent): Promise<void> {
+    if (event.existingId) {
+      await this.nursingTimer.updateManualFeeding(event.existingId, event.input);
+    } else {
+      await this.nursingTimer.createManualFeeding(event.input);
+    }
+    this.closeSheet();
+  }
+
+  protected requestDelete(session: NursingSession): void {
+    this.deletingSession.set(session);
+  }
+
+  protected cancelDelete(): void {
+    this.deletingSession.set(null);
+  }
+
+  protected async confirmDelete(): Promise<void> {
+    const target = this.deletingSession();
+    this.deletingSession.set(null);
+    if (target) {
+      await this.nursingTimer.removeFeeding(target.id);
+    }
+  }
+}
