@@ -17,6 +17,10 @@ interface PragmaRow extends Record<string, unknown> {
   foreign_keys: number;
 }
 
+interface CountRow extends Record<string, unknown> {
+  total: number;
+}
+
 describe('MigrationRunner', () => {
   let db: SqlJsTestAdapter;
   let runner: MigrationRunner;
@@ -31,38 +35,50 @@ describe('MigrationRunner', () => {
     await db.close();
   });
 
-  it('applies V1 on a clean database and records it in schema_migrations', async () => {
+  it('applies V1 and V2 on a clean database and records them in schema_migrations', async () => {
     const applied = await runner.run(db, ALL_MIGRATIONS, () => 1700000000000);
 
-    expect(applied).toEqual([1]);
+    expect(applied).toEqual([1, 2]);
 
     const tables = await db.query<TableNameRow>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'app_settings'",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('app_settings', 'nursing_sessions', 'nursing_segments') ORDER BY name ASC",
     );
-    expect(tables).toHaveLength(1);
+    expect(tables.map((row) => row.name)).toEqual([
+      'app_settings',
+      'nursing_segments',
+      'nursing_sessions',
+    ]);
 
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows).toEqual([{ version: 1, applied_at: 1700000000000 }]);
+    expect(rows).toEqual([
+      { version: 1, applied_at: 1700000000000 },
+      { version: 2, applied_at: 1700000000000 },
+    ]);
   });
 
   it('is idempotent when run multiple times', async () => {
     const first = await runner.run(db, ALL_MIGRATIONS, () => 1000);
     const second = await runner.run(db, ALL_MIGRATIONS, () => 2000);
 
-    expect(first).toEqual([1]);
+    expect(first).toEqual([1, 2]);
     expect(second).toEqual([]);
 
-    const rows = await db.query<MigrationRow>('SELECT version, applied_at FROM schema_migrations');
-    expect(rows).toEqual([{ version: 1, applied_at: 1000 }]);
+    const rows = await db.query<MigrationRow>(
+      'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
+    );
+    expect(rows).toEqual([
+      { version: 1, applied_at: 1000 },
+      { version: 2, applied_at: 1000 },
+    ]);
   });
 
   it('rolls back partial DDL statements when a migration fails', async () => {
     await runner.run(db, ALL_MIGRATIONS, () => 1000);
 
-    const failingV2: SqlMigration = {
-      version: 2,
+    const failingNext: SqlMigration = {
+      version: 99,
       name: 'broken_migration',
       statements: [
         'CREATE TABLE temp_should_rollback (id TEXT PRIMARY KEY)',
@@ -70,26 +86,53 @@ describe('MigrationRunner', () => {
       ],
     };
 
-    await expect(runner.run(db, [...ALL_MIGRATIONS, failingV2], () => 2000)).rejects.toThrow();
+    await expect(runner.run(db, [...ALL_MIGRATIONS, failingNext], () => 2000)).rejects.toThrow();
 
     const tables = await db.query<TableNameRow>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'temp_should_rollback'",
     );
     expect(tables).toHaveLength(0);
 
-    const rows = await db.query<MigrationRow>('SELECT version, applied_at FROM schema_migrations');
-    expect(rows).toEqual([{ version: 1, applied_at: 1000 }]);
+    const rows = await db.query<MigrationRow>(
+      'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
+    );
+    expect(rows.map((row) => row.version)).toEqual([1, 2]);
   });
 
-  it('has PRAGMA foreign_keys enabled', async () => {
-    const rows = await db.query<PragmaRow>('PRAGMA foreign_keys');
-    expect(rows[0]?.foreign_keys).toBe(1);
+  it('has PRAGMA foreign_keys enabled and enforces V2 CHECK and ON DELETE CASCADE', async () => {
+    const pragma = await db.query<PragmaRow>('PRAGMA foreign_keys');
+    expect(pragma[0]?.foreign_keys).toBe(1);
+
+    await runner.run(db, ALL_MIGRATIONS, () => 1000);
+
+    await db.run(
+      'INSERT INTO nursing_sessions (id, started_at, ended_at, notes) VALUES (?, ?, ?, ?)',
+      ['sess-1', 1000, 2000, null],
+    );
+    await expect(
+      db.run(
+        'INSERT INTO nursing_segments (id, session_id, side, started_at, ended_at) VALUES (?, ?, ?, ?, ?)',
+        ['seg-bad', 'sess-1', 'center', 1000, 2000],
+      ),
+    ).rejects.toThrow();
+
+    await db.run(
+      'INSERT INTO nursing_segments (id, session_id, side, started_at, ended_at) VALUES (?, ?, ?, ?, ?)',
+      ['seg-1', 'sess-1', 'left', 1000, 2000],
+    );
+    await db.run('DELETE FROM nursing_sessions WHERE id = ?', ['sess-1']);
+
+    const remaining = await db.query<CountRow>(
+      'SELECT COUNT(*) AS total FROM nursing_segments WHERE session_id = ?',
+      ['sess-1'],
+    );
+    expect(Number(remaining[0]?.total)).toBe(0);
   });
 
   it('rejects duplicate or out-of-order migration versions', async () => {
     const invalidMigrations: SqlMigration[] = [
       ...ALL_MIGRATIONS,
-      { version: 1, name: 'duplicate', statements: [] },
+      { version: 2, name: 'duplicate', statements: [] },
     ];
 
     await expect(runner.run(db, invalidMigrations)).rejects.toThrow(/strictly increasing/i);
