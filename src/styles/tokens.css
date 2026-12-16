@@ -1,0 +1,66 @@
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+
+:root,
+[data-theme='day'] {
+  --bg-app: #fff9f6;
+  --bg-card: #ffffff;
+  --text-primary: #3d3436;
+  --text-muted: #7a6b6e;
+  --border-subtle: #f2e4df;
+
+  --accent-nursing: #e5989b;
+  --accent-milk: #b8a4d9;
+  --accent-diapers: #8fbc94;
+  --accent-discomfort: #d9826c;
+  --accent-growth: #8ab4c9;
+
+  --shadow-card: 0 4px 16px rgba(61, 52, 54, 0.06);
+  --font-heading: 'Nunito', system-ui, -apple-system, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+
+[data-theme='night'] {
+  --bg-app: #181315;
+  --bg-card: #241d20;
+  --text-primary: #f5ebe6;
+  --text-muted: #b5a6a9;
+  --border-subtle: #362c30;
+
+  --accent-nursing: #d4848a;
+  --accent-milk: #a38ec7;
+  --accent-diapers: #7aa880;
+  --accent-discomfort: #c9735e;
+  --accent-growth: #769eb3;
+
+  --shadow-card: none;
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
