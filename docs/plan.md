@@ -9,7 +9,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | ID de fase | Nombre | Versión | Estado | % de avance |
 | :--- | :--- | :--- | :--- | :--- |
 | F1 | Fundación, Temas Día/Noche y Motor SQLite | v0.1.0 | [x] | 100% |
-| F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [~] | 100% |
+| F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [x] | 100% |
 | F3 | Pañales y Molestias Maternas | v0.3.0 | [ ] | 0% |
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [ ] | 0% |
 | F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [ ] | 0% |
@@ -71,3 +71,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | `F2.1` | Migración `V2` (`nursing_sessions`, `nursing_segments`) y dominio puro de lactancia + tests unitarios completados | Implementar `NursingRepository` y `NursingTimerService` (`F2.2`) |
 | 2026-12-16 | `F2.2` | `NursingRepository` transaccional, `NursingTimerService` (Signals + `visibilitychange`) y tests de integración SQLite completados | Construir pantalla de Inicio, toma activa y ABM manual (`F2.3`) |
 | 2026-12-16 | `F2.3` | `HomePageComponent`, `LiveTimerBannerComponent`, `SideBalanceBarComponent`, historial y `NursingSessionSheetComponent` completados | Cerrar Fase F2 (`v0.2.0`) |
+| 2026-12-16 | Cierre F2 (`v0.2.0`) | Módulo de lactancia a pecho natural, migración `V2`, cronómetro persistente y ABM manual cerrados | Planificar Fase F3 (`/plan F3`) |

@@ -27,9 +27,9 @@ description: "Usar al implementar, modificar o testear el módulo de lactancia a
 
 ## Criterios de aceptación
 
-- [ ] Iniciar toma persiste sesión y segmento inicial en SQLite de inmediato.
-- [ ] Cronómetro conserva exactitud tras recargar, bloquear pantalla o pasar la app a segundo plano.
-- [ ] Cambio de lado registra segmentos continuos sin perder tiempo y finaliza correctamente.
-- [ ] Pantalla de inicio muestra tiempo desde la última toma, pecho inicial y próximo pecho sugerido.
-- [ ] Alta manual, edición y borrado actualizan dinámicamente el historial y el pecho sugerido.
-- [ ] Tests unitarios cubren duraciones multi-segmento, balance I/D y próximo pecho.
+- [x] Iniciar toma persiste sesión y segmento inicial en SQLite de inmediato.
+- [x] Cronómetro conserva exactitud tras recargar, bloquear pantalla o pasar la app a segundo plano.
+- [x] Cambio de lado registra segmentos continuos sin perder tiempo y finaliza correctamente.
+- [x] Pantalla de inicio muestra tiempo desde la última toma, pecho inicial y próximo pecho sugerido.
+- [x] Alta manual, edición y borrado actualizan dinámicamente el historial y el pecho sugerido.
+- [x] Tests unitarios cubren duraciones multi-segmento, balance I/D y próximo pecho.
