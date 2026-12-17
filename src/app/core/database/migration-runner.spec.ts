@@ -35,17 +35,18 @@ describe('MigrationRunner', () => {
     await db.close();
   });
 
-  it('applies V1 through V3 on a clean database and records them in schema_migrations', async () => {
+  it('applies V1 through V4 on a clean database and records them in schema_migrations', async () => {
     const applied = await runner.run(db, ALL_MIGRATIONS, () => 1700000000000);
 
-    expect(applied).toEqual([1, 2, 3]);
+    expect(applied).toEqual([1, 2, 3, 4]);
 
     const tables = await db.query<TableNameRow>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('app_settings', 'nursing_sessions', 'nursing_segments', 'diaper_changes') ORDER BY name ASC",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('app_settings', 'nursing_sessions', 'nursing_segments', 'diaper_changes', 'maternal_discomforts') ORDER BY name ASC",
     );
     expect(tables.map((row) => row.name)).toEqual([
       'app_settings',
       'diaper_changes',
+      'maternal_discomforts',
       'nursing_segments',
       'nursing_sessions',
     ]);
@@ -53,20 +54,20 @@ describe('MigrationRunner', () => {
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4]);
   });
 
   it('is idempotent when run multiple times', async () => {
     const first = await runner.run(db, ALL_MIGRATIONS, () => 1000);
     const second = await runner.run(db, ALL_MIGRATIONS, () => 2000);
 
-    expect(first).toEqual([1, 2, 3]);
+    expect(first).toEqual([1, 2, 3, 4]);
     expect(second).toEqual([]);
 
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4]);
   });
 
   it('rolls back partial DDL statements when a migration fails', async () => {
@@ -91,10 +92,10 @@ describe('MigrationRunner', () => {
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4]);
   });
 
-  it('enforces foreign keys, V2 cascade, and V3 diaper CHECK constraints', async () => {
+  it('enforces foreign keys, V2 cascade, V3 diaper CHECKs, and V4 discomfort CHECKs', async () => {
     const pragma = await db.query<PragmaRow>('PRAGMA foreign_keys');
     expect(pragma[0]?.foreign_keys).toBe(1);
 
@@ -132,8 +133,15 @@ describe('MigrationRunner', () => {
 
     await expect(
       db.run(
-        'INSERT INTO diaper_changes (id, changed_at, type, amount, stool_color, notes) VALUES (?, ?, ?, ?, ?, ?)',
-        ['d-bad-color', 1000, 'dirty', 'medium', 'blue', null],
+        'INSERT INTO maternal_discomforts (id, recorded_at, symptom_type, affected_side, severity, note) VALUES (?, ?, ?, ?, ?, ?)',
+        ['m-bad-symptom', 1000, 'unknown', 'left', 'mild', null],
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      db.run(
+        'INSERT INTO maternal_discomforts (id, recorded_at, symptom_type, affected_side, severity, note) VALUES (?, ?, ?, ?, ?, ?)',
+        ['m-bad-sev', 1000, 'cracks', 'left', 'extreme', null],
       ),
     ).rejects.toThrow();
   });
@@ -141,7 +149,7 @@ describe('MigrationRunner', () => {
   it('rejects duplicate or out-of-order migration versions', async () => {
     const invalidMigrations: SqlMigration[] = [
       ...ALL_MIGRATIONS,
-      { version: 3, name: 'duplicate', statements: [] },
+      { version: 4, name: 'duplicate', statements: [] },
     ];
 
     await expect(runner.run(db, invalidMigrations)).rejects.toThrow(/strictly increasing/i);

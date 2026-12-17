@@ -8,6 +8,12 @@ import {
 } from '../../domain/breastfeeding/breastfeeding.formatter';
 import { BreastSide, NursingSession } from '../../domain/breastfeeding/breastfeeding.model';
 import { DiaperChange, DiaperType } from '../../domain/diapers/diapers.model';
+import {
+  formatAffectedSideEs,
+  formatSeverityEs,
+  formatSymptomTypeEs,
+} from '../../domain/discomforts/discomforts.formatter';
+import { MaternalDiscomfort } from '../../domain/discomforts/discomforts.model';
 import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
 import { ModuleCardComponent } from '../../shared/components/module-card/module-card.component';
 import { SideBalanceBarComponent } from '../../shared/components/side-balance-bar/side-balance-bar.component';
@@ -17,6 +23,11 @@ import {
   DiaperSheetComponent,
 } from '../diapers/components/diaper-sheet.component';
 import { DiapersService } from '../diapers/services/diapers.service';
+import {
+  DiscomfortSavedEvent,
+  DiscomfortSheetComponent,
+} from '../discomforts/components/discomfort-sheet.component';
+import { DiscomfortsService } from '../discomforts/services/discomforts.service';
 import { NursingHistoryListComponent } from '../nursing/components/nursing-history-list.component';
 import {
   NursingSessionSavedEvent,
@@ -34,6 +45,7 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
     NursingSessionSheetComponent,
     DiaperQuickBarComponent,
     DiaperSheetComponent,
+    DiscomfortSheetComponent,
     BottomSheetComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -181,6 +193,20 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
       </app-module-card>
 
       <app-module-card
+        title="Molestias maternas"
+        [subtitle]="discomfortsSummarySubtitle()"
+        accent="discomfort"
+      >
+        <button
+          type="button"
+          (click)="openDiscomfortCreate()"
+          class="w-full min-h-[48px] px-4 rounded-2xl bg-discomfort text-primary font-bold text-sm"
+        >
+          + Registrar molestia
+        </button>
+      </app-module-card>
+
+      <app-module-card
         title="Balance de hoy"
         subtitle="Proporción Izquierdo vs. Derecho"
         accent="nursing"
@@ -217,6 +243,13 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
       (saved)="onSaveDiaper($event)"
     />
 
+    <app-discomfort-sheet
+      [open]="discomfortSheetOpen()"
+      [editingRecord]="editingDiscomfort()"
+      (closed)="closeDiscomfortSheet()"
+      (saved)="onSaveDiscomfort($event)"
+    />
+
     <app-bottom-sheet
       [open]="deletingSession() !== null"
       title="Eliminar toma"
@@ -249,6 +282,7 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
 export class HomePageComponent {
   protected readonly nursingTimer = inject(NursingTimerService);
   protected readonly diapersService = inject(DiapersService);
+  protected readonly discomfortsService = inject(DiscomfortsService);
 
   protected readonly liveNotes = signal<string>('');
   protected readonly sheetOpen = signal<boolean>(false);
@@ -257,6 +291,9 @@ export class HomePageComponent {
 
   protected readonly diaperSheetOpen = signal<boolean>(false);
   protected readonly editingDiaper = signal<DiaperChange | null>(null);
+
+  protected readonly discomfortSheetOpen = signal<boolean>(false);
+  protected readonly editingDiscomfort = signal<MaternalDiscomfort | null>(null);
 
   protected readonly activeMetrics = this.nursingTimer.activeMetrics;
   protected readonly statusSummary = this.nursingTimer.statusSummary;
@@ -283,6 +320,16 @@ export class HomePageComponent {
     const counts = this.diapersService.todayCounts();
     const guide = this.diapersService.activeGuide();
     return `Pis: ${counts.wetCount} · Caca: ${counts.dirtyCount} (Ref. ${guide.dayLabel}: ${guide.expectedWetLabel})`;
+  });
+
+  protected readonly discomfortsSummarySubtitle = computed(() => {
+    const grouped = this.discomfortsService.groupedToday();
+    const totalToday = this.discomfortsService.todayRecords().length;
+    if (totalToday === 0 || grouped.length === 0) {
+      return 'Sin molestias registradas hoy';
+    }
+    const top = grouped[0];
+    return `Hoy: ${totalToday} registro(s) · principal: ${formatSymptomTypeEs(top.symptomType)} (${formatAffectedSideEs(top.affectedSide)}, ${formatSeverityEs(top.maxSeverity)})`;
   });
 
   protected readonly activeSubtitle = computed(() => {
@@ -405,5 +452,20 @@ export class HomePageComponent {
   protected async onSaveDiaper(event: DiaperSavedEvent): Promise<void> {
     await this.diapersService.saveChange(event.input, event.existingId);
     this.closeDiaperSheet();
+  }
+
+  protected openDiscomfortCreate(): void {
+    this.editingDiscomfort.set(null);
+    this.discomfortSheetOpen.set(true);
+  }
+
+  protected closeDiscomfortSheet(): void {
+    this.discomfortSheetOpen.set(false);
+    this.editingDiscomfort.set(null);
+  }
+
+  protected async onSaveDiscomfort(event: DiscomfortSavedEvent): Promise<void> {
+    await this.discomfortsService.saveRecord(event.input, event.existingId);
+    this.closeDiscomfortSheet();
   }
 }

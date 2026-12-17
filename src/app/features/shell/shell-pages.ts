@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NursingSession } from '../../domain/breastfeeding/breastfeeding.model';
 import { DiaperChange, DiaperType } from '../../domain/diapers/diapers.model';
+import { MaternalDiscomfort } from '../../domain/discomforts/discomforts.model';
 import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
 import { ModuleCardComponent } from '../../shared/components/module-card/module-card.component';
 import { DiaperGuideCardComponent } from '../diapers/components/diaper-guide-card.component';
@@ -11,6 +12,12 @@ import {
   DiaperSheetComponent,
 } from '../diapers/components/diaper-sheet.component';
 import { DiapersService } from '../diapers/services/diapers.service';
+import { DiscomfortHistoryListComponent } from '../discomforts/components/discomfort-history-list.component';
+import {
+  DiscomfortSavedEvent,
+  DiscomfortSheetComponent,
+} from '../discomforts/components/discomfort-sheet.component';
+import { DiscomfortsService } from '../discomforts/services/discomforts.service';
 import { NursingHistoryListComponent } from '../nursing/components/nursing-history-list.component';
 import {
   NursingSessionSavedEvent,
@@ -31,6 +38,8 @@ type LogSectionTab = 'nursing' | 'diapers' | 'discomforts';
     DiaperGuideCardComponent,
     DiaperHistoryListComponent,
     DiaperSheetComponent,
+    DiscomfortHistoryListComponent,
+    DiscomfortSheetComponent,
     BottomSheetComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +62,14 @@ type LogSectionTab = 'nursing' | 'diapers' | 'discomforts';
             class="min-h-[48px] px-4 rounded-2xl bg-diapers text-primary font-bold text-sm"
           >
             + Pañal detalle
+          </button>
+        } @else {
+          <button
+            type="button"
+            (click)="openDiscomfortCreate()"
+            class="min-h-[48px] px-4 rounded-2xl bg-discomfort text-primary font-bold text-sm"
+          >
+            + Nueva molestia
           </button>
         }
       </div>
@@ -160,13 +177,17 @@ type LogSectionTab = 'nursing' | 'diapers' | 'discomforts';
         }
         @case ('discomforts') {
           <app-module-card
-            title="Molestias maternas"
-            subtitle="Próximo módulo en F3.2"
+            title="Molestias de la madre"
+            subtitle="Agrupadas por tipo, pecho afectado e intensidad máxima"
             accent="discomfort"
           >
-            <p class="text-sm text-muted">
-              Acá vas a poder registrar molestias por pecho afectado, tipo e intensidad.
-            </p>
+            <app-discomfort-history-list
+              [records]="discomfortsService.records()"
+              [grouped]="discomfortsService.groupedAll()"
+              [nowMs]="discomfortsService.nowMs()"
+              (editRequested)="openDiscomfortEdit($event)"
+              (deleteRequested)="requestDeleteDiscomfort($event)"
+            />
           </app-module-card>
         }
       }
@@ -184,6 +205,13 @@ type LogSectionTab = 'nursing' | 'diapers' | 'discomforts';
       [editingChange]="editingDiaper()"
       (closed)="closeDiaperSheet()"
       (saved)="onSaveDiaper($event)"
+    />
+
+    <app-discomfort-sheet
+      [open]="discomfortSheetOpen()"
+      [editingRecord]="editingDiscomfort()"
+      (closed)="closeDiscomfortSheet()"
+      (saved)="onSaveDiscomfort($event)"
     />
 
     <app-bottom-sheet
@@ -241,11 +269,40 @@ type LogSectionTab = 'nursing' | 'diapers' | 'discomforts';
         </div>
       </div>
     </app-bottom-sheet>
+
+    <app-bottom-sheet
+      [open]="deletingDiscomfort() !== null"
+      title="Eliminar molestia"
+      (closed)="cancelDeleteDiscomfort()"
+    >
+      <div class="space-y-4">
+        <p class="text-sm text-muted">
+          ¿Querés eliminar este registro de molestia materna?
+        </p>
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            (click)="cancelDeleteDiscomfort()"
+            class="min-h-[52px] rounded-2xl border border-subtle bg-app text-primary font-semibold text-sm"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="confirmDeleteDiscomfort()"
+            class="min-h-[52px] rounded-2xl bg-discomfort text-primary font-bold text-sm"
+          >
+            Sí, eliminar
+          </button>
+        </div>
+      </div>
+    </app-bottom-sheet>
   `,
 })
 export class LogPageComponent {
   protected readonly nursingTimer = inject(NursingTimerService);
   protected readonly diapersService = inject(DiapersService);
+  protected readonly discomfortsService = inject(DiscomfortsService);
 
   protected readonly activeTab = signal<LogSectionTab>('nursing');
 
@@ -256,6 +313,10 @@ export class LogPageComponent {
   protected readonly diaperSheetOpen = signal<boolean>(false);
   protected readonly editingDiaper = signal<DiaperChange | null>(null);
   protected readonly deletingDiaper = signal<DiaperChange | null>(null);
+
+  protected readonly discomfortSheetOpen = signal<boolean>(false);
+  protected readonly editingDiscomfort = signal<MaternalDiscomfort | null>(null);
+  protected readonly deletingDiscomfort = signal<MaternalDiscomfort | null>(null);
 
   protected openCreate(): void {
     this.editingSession.set(null);
@@ -339,6 +400,42 @@ export class LogPageComponent {
 
   protected onBirthDateChanged(birthAtMs: number | null): void {
     void this.diapersService.setBabyBirthDate(birthAtMs);
+  }
+
+  protected openDiscomfortCreate(): void {
+    this.editingDiscomfort.set(null);
+    this.discomfortSheetOpen.set(true);
+  }
+
+  protected openDiscomfortEdit(record: MaternalDiscomfort): void {
+    this.editingDiscomfort.set(record);
+    this.discomfortSheetOpen.set(true);
+  }
+
+  protected closeDiscomfortSheet(): void {
+    this.discomfortSheetOpen.set(false);
+    this.editingDiscomfort.set(null);
+  }
+
+  protected async onSaveDiscomfort(event: DiscomfortSavedEvent): Promise<void> {
+    await this.discomfortsService.saveRecord(event.input, event.existingId);
+    this.closeDiscomfortSheet();
+  }
+
+  protected requestDeleteDiscomfort(record: MaternalDiscomfort): void {
+    this.deletingDiscomfort.set(record);
+  }
+
+  protected cancelDeleteDiscomfort(): void {
+    this.deletingDiscomfort.set(null);
+  }
+
+  protected async confirmDeleteDiscomfort(): Promise<void> {
+    const target = this.deletingDiscomfort();
+    this.deletingDiscomfort.set(null);
+    if (target) {
+      await this.discomfortsService.removeRecord(target.id);
+    }
   }
 }
 
