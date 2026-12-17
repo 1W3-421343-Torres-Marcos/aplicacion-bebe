@@ -27,8 +27,8 @@ description: "Usar al implementar o actualizar la exportación e importación co
 
 ## Criterios de aceptación
 
-- [ ] Exportación genera un archivo `.json` válido con todas las tablas crudas y `app_settings`.
-- [ ] `BackupValidator` rechaza archivos corruptos, versiones incompatibles o FKs huérfanas sin modificar la DB.
-- [ ] Importación exitosa restaura exactamente el estado completo de eventos y ajustes.
-- [ ] Ante un fallo durante la inserción, la transacción hace rollback conservando íntegros los datos previos.
-- [ ] Tests unitarios cubren validación negativa/positiva y round-trip completo.
+- [x] Exportación genera un archivo `.json` válido con todas las tablas crudas y `app_settings`.
+- [x] `BackupValidator` rechaza archivos corruptos, versiones incompatibles o FKs huérfanas sin modificar la DB.
+- [x] Importación exitosa restaura exactamente el estado completo de eventos y ajustes.
+- [x] Ante un fallo durante la inserción, la transacción hace rollback conservando íntegros los datos previos.
+- [x] Tests unitarios cubren validación negativa/positiva y round-trip completo.

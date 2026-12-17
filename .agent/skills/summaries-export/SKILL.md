@@ -31,7 +31,7 @@ description: "Usar al trabajar en la vista de resúmenes visuales (Hoy, 7 y 30 d
 ## Criterios de aceptación
 
 - [ ] Selector `Hoy | 7 días | 30 días` recalcula dinámicamente todos los bloques al instante.
-- [ ] Estado actual, totales, balance I/D y molestias coinciden exactamente con los eventos crudos.
+- [x] Estado actual, totales, balance I/D y molestias coinciden exactamente con los eventos crudos.
 - [ ] Gráficos diarios SVG/CSS se ven legibles tanto en Modo Día Pastel como en Modo Noche Cálido.
 - [ ] Botón "Copiar resumen" copia un texto estructurado válido para WhatsApp y muestra confirmación visual.
 - [ ] Tests unitarios verifican cortes de medianoche local, agregaciones y formato de texto WhatsApp.
