@@ -55,4 +55,41 @@ describe('GrowthSleepService (weight & visits)', () => {
       now + 14 * 86_400_000,
     );
   });
+
+  it('persists live sleep started_at across reload/suspension and supports quick logs CRUD', async () => {
+    await service.startLiveSleep('Siesta tarde');
+    expect(service.activeSleepMetrics()?.elapsedMs).toBe(0);
+
+    // Simulate closing/suspending app and reopening 2 hours later with a fresh service.
+    const twoHoursLater = now + 2 * 3_600_000;
+    const rehydrated = new GrowthSleepService(new GrowthSleepRepository(db));
+    rehydrated.setClock(() => twoHoursLater);
+    await rehydrated.initialize();
+
+    expect(rehydrated.activeSleepSession()).not.toBeNull();
+    expect(rehydrated.activeSleepMetrics()?.elapsedMs).toBe(2 * 3_600_000);
+
+    await rehydrated.stopLiveSleep('Despertó descansada');
+    expect(rehydrated.activeSleepSession()).toBeNull();
+    expect(rehydrated.sleepSummary().todaySleepTotalMs).toBe(2 * 3_600_000);
+    expect(rehydrated.sleepSummary().todayCompletedCount).toBe(1);
+
+    await rehydrated.quickLogPreset('vitamin', 'Vitamina D', '2 gotas');
+    await rehydrated.saveQuickLog({
+      loggedAt: twoHoursLater + 60_000,
+      category: 'medication',
+      label: 'Simeticona',
+      notes: 'Según indicación',
+    });
+    expect(rehydrated.todayQuickLogs()).toHaveLength(2);
+
+    const medId = rehydrated
+      .quickLogs()
+      .find((item) => item.category === 'medication')?.id;
+    expect(medId).toBeDefined();
+    await rehydrated.removeQuickLog(medId!);
+    expect(rehydrated.quickLogs()).toHaveLength(1);
+
+    rehydrated.ngOnDestroy();
+  });
 });

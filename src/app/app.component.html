@@ -31,8 +31,11 @@
 
   <app-live-timer-banner
     [visible]="showLiveBanner()"
+    [accent]="liveBannerAccent()"
+    [titlePrefix]="liveBannerTitlePrefix()"
     [sideLabel]="liveBannerSide()"
     [elapsedFormatted]="liveBannerElapsed()"
+    [routePath]="liveBannerRoute()"
   />
 
   <app-bottom-nav />

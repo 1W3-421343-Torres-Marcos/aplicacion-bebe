@@ -29,6 +29,8 @@ import {
   DiscomfortSheetComponent,
 } from '../discomforts/components/discomfort-sheet.component';
 import { DiscomfortsService } from '../discomforts/services/discomforts.service';
+import { formatWeightKgEs } from '../../domain/growth-sleep/growth-sleep.formatter';
+import { GrowthSleepService } from '../growth-sleep/services/growth-sleep.service';
 import { NursingHistoryListComponent } from '../nursing/components/nursing-history-list.component';
 import {
   NursingSessionSavedEvent,
@@ -223,6 +225,19 @@ import { MilkBankService } from '../milk-bank/services/milk-bank.service';
       </app-module-card>
 
       <app-module-card
+        title="Sueño, peso y salud"
+        [subtitle]="growthSleepSubtitle()"
+        accent="growth"
+      >
+        <a
+          routerLink="/growth"
+          class="w-full min-h-[48px] px-4 rounded-2xl bg-app border border-growth text-primary font-semibold text-sm flex items-center justify-center"
+        >
+          Abrir salud y sueño
+        </a>
+      </app-module-card>
+
+      <app-module-card
         title="Balance de hoy"
         subtitle="Proporción Izquierdo vs. Derecho"
         accent="nursing"
@@ -300,6 +315,7 @@ export class HomePageComponent {
   protected readonly diapersService = inject(DiapersService);
   protected readonly discomfortsService = inject(DiscomfortsService);
   protected readonly milkBankService = inject(MilkBankService);
+  protected readonly growthSleepService = inject(GrowthSleepService);
 
   protected readonly liveNotes = signal<string>('');
   protected readonly sheetOpen = signal<boolean>(false);
@@ -352,6 +368,21 @@ export class HomePageComponent {
   protected readonly milkBankSubtitle = computed(() => {
     const summary = this.milkBankService.inventorySummary();
     return `Stock FIFO: ${summary.totalAvailableMl} ml disponibles · Extraído hoy: ${this.milkBankService.todayExtractedMl()} ml`;
+  });
+
+  protected readonly growthSleepSubtitle = computed(() => {
+    const activeSleep = this.growthSleepService.activeSleepMetrics();
+    if (activeSleep) {
+      return `Durmiendo ahora: ${formatTimerMmSs(activeSleep.elapsedMs)}`;
+    }
+    const sleepTotal = formatDurationShortEs(
+      this.growthSleepService.sleepSummary().todaySleepTotalMs,
+    );
+    const latestWeight = this.growthSleepService.weightSummary().latest;
+    const weightText = latestWeight
+      ? `Último peso: ${formatWeightKgEs(latestWeight.record.weightGrams)}`
+      : 'Sin pesajes';
+    return `Sueño hoy: ${sleepTotal} · ${weightText}`;
   });
 
   protected readonly activeSubtitle = computed(() => {
