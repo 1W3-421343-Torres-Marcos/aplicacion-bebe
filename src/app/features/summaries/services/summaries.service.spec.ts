@@ -11,10 +11,23 @@ import { MilkBankRepository } from '../../milk-bank/data/milk-bank.repository';
 import { MilkBankService } from '../../milk-bank/services/milk-bank.service';
 import { NursingRepository } from '../../nursing/data/nursing.repository';
 import { NursingTimerService } from '../../nursing/services/nursing-timer.service';
+import { SummaryClipboardService } from './summary-clipboard.service';
 import { SummariesService } from './summaries.service';
 
 const MIN = 60_000;
 const DAY_MS = 24 * 60 * MIN;
+
+class FakeClipboardService extends SummaryClipboardService {
+  copiedTexts: string[] = [];
+  shouldFail = false;
+
+  override async writeText(text: string): Promise<void> {
+    if (this.shouldFail) {
+      throw new Error('Clipboard error');
+    }
+    this.copiedTexts.push(text);
+  }
+}
 
 describe('SummariesService (dynamic recalculation)', () => {
   let db: SqlJsTestAdapter;
@@ -22,6 +35,7 @@ describe('SummariesService (dynamic recalculation)', () => {
   let diapersService: DiapersService;
   let discomfortsService: DiscomfortsService;
   let milkBankService: MilkBankService;
+  let clipboardService: FakeClipboardService;
   let summariesService: SummariesService;
   let now: number;
 
@@ -40,6 +54,7 @@ describe('SummariesService (dynamic recalculation)', () => {
     milkBankService = new MilkBankService(
       new MilkBankRepository(db, new AppSettingsRepository(db)),
     );
+    clipboardService = new FakeClipboardService();
 
     nursingService.setClock(() => now);
     diapersService.setClock(() => now);
@@ -58,10 +73,12 @@ describe('SummariesService (dynamic recalculation)', () => {
       diapersService,
       discomfortsService,
       milkBankService,
+      clipboardService,
     );
   });
 
   afterEach(async () => {
+    summariesService.ngOnDestroy();
     nursingService.ngOnDestroy();
     await db.close();
   });
@@ -127,5 +144,22 @@ describe('SummariesService (dynamic recalculation)', () => {
     expect(updated.totals.discomfortsCount).toBe(0);
     expect(updated.totals.bottleTotalMl).toBe(0);
     expect(updated.currentStatus.nursing.suggestedNextSide).toBe('left');
+  });
+
+  it('copies the active period WhatsApp summary to clipboard and reports copy state', async () => {
+    await diapersService.quickLog('wet');
+    summariesService.selectPeriod('7d');
+
+    const ok = await summariesService.copyCurrentSummary();
+    expect(ok).toBe(true);
+    expect(summariesService.copyState()).toBe('copied');
+    expect(clipboardService.copiedTexts).toHaveLength(1);
+    expect(clipboardService.copiedTexts[0]).toContain('*Resumen de Emma — Últimos 7 días');
+    expect(clipboardService.copiedTexts[0]).toContain('Total: 1 (Pis: 1 · Caca: 0)');
+
+    clipboardService.shouldFail = true;
+    const failed = await summariesService.copyCurrentSummary();
+    expect(failed).toBe(false);
+    expect(summariesService.copyState()).toBe('error');
   });
 });

@@ -13,7 +13,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | F3 | Pañales y Molestias Maternas | v0.3.0 | [x] | 100% |
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [x] | 100% |
 | F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [x] | 100% |
-| F6 | Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp | v0.6.0 | [~] | 50% |
+| F6 | Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp | v0.6.0 | [~] | 90% |
 | F7 | Peso, Consultas, Sueño y Release Estable | v1.0.0 | [ ] | 0% |
 
 ---
@@ -49,7 +49,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 ## F6 — Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp (`v0.6.0`)
 
 - [x] **F6.1** — Extender resúmenes a 7 y 30 días sumando ml extraídos/mamadera y gráficos SVG de tendencia diaria (`summaries-export`, `docs/design.md`, `src/app/domain/summaries/`, `src/app/features/summaries/`). *Hecho*: selector Hoy/7d/30d y gráficos adaptados a Día/Noche probados.
-- [ ] **F6.2** — Implementar formateador puro y botón "Copiar resumen" al portapapeles listo para WhatsApp/pediatra (`summaries-export`, `src/app/domain/summaries/`, `src/app/features/summaries/`). *Hecho*: texto estructurado copiado correctamente y cubierto por tests.
+- [x] **F6.2** — Implementar formateador puro y botón "Copiar resumen" al portapapeles listo para WhatsApp/pediatra (`summaries-export`, `src/app/domain/summaries/`, `src/app/features/summaries/`). *Hecho*: texto estructurado copiado correctamente y cubierto por tests.
 
 ## F7 — Peso, Consultas, Sueño y Release Estable (`v1.0.0`)
 
@@ -83,3 +83,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | `F5.3` | Mamaderas FIFO/fórmula con restitución transaccional, tarjeta en Inicio y backup `V5` completados | Cerrar Fase F5 (`v0.5.0`) |
 | 2026-12-16 | Cierre F5 (`v0.5.0`) | Sacaleches, banco de leche FIFO con vencimientos configurables y mamaderas integradas al backup cerrados | Planificar Fase F6 (`/plan F6`) |
 | 2026-12-16 | `F6.1` | Resúmenes 7/30 días con ml extraídos/mamadera, serie diaria local y `DailyTrendChartComponent` SVG nativo | Implementar formateador WhatsApp y portapapeles (`F6.2`) |
+| 2026-12-16 | `F6.2` | `WhatsappSummaryFormatter`, `@capacitor/clipboard`, `SummaryClipboardService` y botón ergonómico Copiar resumen | Cerrar Fase F6 (`v0.6.0`) |

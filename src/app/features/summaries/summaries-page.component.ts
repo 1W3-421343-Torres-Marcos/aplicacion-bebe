@@ -170,6 +170,47 @@ const PERIOD_OPTIONS: readonly PeriodTabOption[] = [
         }
       </app-module-card>
 
+      <div class="rounded-card bg-card border border-subtle shadow-card p-4 space-y-2.5">
+        <button
+          type="button"
+          (click)="copySummary()"
+          class="w-full min-h-[56px] px-4 rounded-2xl bg-nursing text-primary font-semibold text-base flex items-center justify-center gap-2.5 shadow-card active:scale-[0.99] transition-transform"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="w-5 h-5 shrink-0"
+            aria-hidden="true"
+          >
+            <rect x="9" y="9" width="13" height="13" rx="3" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+          <span>Copiar resumen para WhatsApp</span>
+        </button>
+
+        @if (copyState() === 'copied') {
+          <p
+            role="status"
+            aria-live="polite"
+            class="text-center text-xs font-semibold text-diapers"
+          >
+            ¡Resumen copiado al portapapeles!
+          </p>
+        } @else if (copyState() === 'error') {
+          <p
+            role="status"
+            aria-live="polite"
+            class="text-center text-xs font-semibold text-discomfort"
+          >
+            No se pudo copiar automáticamente. Intentá nuevamente.
+          </p>
+        }
+      </div>
+
       <app-backup-card />
     </div>
   `,
@@ -180,6 +221,7 @@ export class SummariesPageComponent {
   protected readonly periodOptions = PERIOD_OPTIONS;
   protected readonly selectedPeriod = this.summariesService.selectedPeriod;
   protected readonly summary = this.summariesService.activeSummary;
+  protected readonly copyState = this.summariesService.copyState;
 
   protected readonly pageTitle = computed(() => {
     switch (this.selectedPeriod()) {
@@ -274,5 +316,9 @@ export class SummariesPageComponent {
 
   protected selectPeriod(period: SummaryPeriod): void {
     this.summariesService.selectPeriod(period);
+  }
+
+  protected async copySummary(): Promise<void> {
+    await this.summariesService.copyCurrentSummary();
   }
 }
