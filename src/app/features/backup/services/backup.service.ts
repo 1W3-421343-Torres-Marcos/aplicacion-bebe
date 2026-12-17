@@ -13,6 +13,7 @@ import {
 } from '../../../domain/backup/backup.validator';
 import { DiapersService } from '../../diapers/services/diapers.service';
 import { DiscomfortsService } from '../../discomforts/services/discomforts.service';
+import { MilkBankService } from '../../milk-bank/services/milk-bank.service';
 import { NursingTimerService } from '../../nursing/services/nursing-timer.service';
 import { BackupRepository } from '../data/backup.repository';
 
@@ -30,6 +31,7 @@ export class BackupService {
     private readonly nursingTimer: NursingTimerService,
     private readonly diapersService: DiapersService,
     private readonly discomfortsService: DiscomfortsService,
+    private readonly milkBankService: MilkBankService,
   ) {}
 
   previewBackup(rawJson: string): BackupValidationResult {
@@ -82,6 +84,7 @@ export class BackupService {
       this.nursingTimer.refresh(),
       this.diapersService.refresh(),
       this.discomfortsService.refresh(),
+      this.milkBankService.refresh(),
     ]);
     return restored;
   }

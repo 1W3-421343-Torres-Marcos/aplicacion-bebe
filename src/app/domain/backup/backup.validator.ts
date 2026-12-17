@@ -15,6 +15,18 @@ import {
   MaternalDiscomfort,
 } from '../discomforts/discomforts.model';
 import {
+  validateBottleFeedingInput,
+  validateMilkExtractionInput,
+} from '../milk-bank/milk-bank.calculator';
+import {
+  BottleFeeding,
+  BottleSource,
+  ExtractionSide,
+  MilkExtraction,
+  MilkLotConsumption,
+  MilkStorageLocation,
+} from '../milk-bank/milk-bank.model';
+import {
   AppSettingBackupRecord,
   BackupCounts,
   BackupValidationResult,
@@ -91,10 +103,7 @@ export function parseAndValidateBackupJson(
   }
 
   const schemaVersion = parsed['schemaVersion'];
-  if (
-    !isPositiveInt(schemaVersion) ||
-    schemaVersion > currentSchemaVersion
-  ) {
+  if (!isPositiveInt(schemaVersion) || schemaVersion > currentSchemaVersion) {
     return fail(
       `La versión de esquema (${String(schemaVersion)}) no es compatible con esta versión de la app.`,
     );
@@ -116,13 +125,19 @@ export function parseAndValidateBackupJson(
   const rawSegments = resolveTableArray(dataRaw, 'nursingSegments', 2, schemaVersion);
   const rawDiapers = resolveTableArray(dataRaw, 'diaperChanges', 3, schemaVersion);
   const rawDiscomforts = resolveTableArray(dataRaw, 'maternalDiscomforts', 4, schemaVersion);
+  const rawExtractions = resolveTableArray(dataRaw, 'milkExtractions', 5, schemaVersion);
+  const rawBottles = resolveTableArray(dataRaw, 'bottleFeedings', 5, schemaVersion);
+  const rawConsumptions = resolveTableArray(dataRaw, 'milkLotConsumptions', 5, schemaVersion);
 
   if (
     !rawSettings ||
     !rawSessions ||
     !rawSegments ||
     !rawDiapers ||
-    !rawDiscomforts
+    !rawDiscomforts ||
+    !rawExtractions ||
+    !rawBottles ||
+    !rawConsumptions
   ) {
     return fail('Una o más tablas del respaldo faltan o no son arreglos válidos.');
   }
@@ -133,6 +148,9 @@ export function parseAndValidateBackupJson(
     nursingSegments: rawSegments.length,
     diaperChanges: rawDiapers.length,
     maternalDiscomforts: rawDiscomforts.length,
+    milkExtractions: rawExtractions.length,
+    bottleFeedings: rawBottles.length,
+    milkLotConsumptions: rawConsumptions.length,
   };
 
   for (const key of Object.keys(expectedCounts) as (keyof BackupCounts)[]) {
@@ -333,6 +351,144 @@ export function parseAndValidateBackupJson(
     });
   }
 
+  const milkExtractions: MilkExtraction[] = [];
+  const extractionById = new Map<string, MilkExtraction>();
+  for (const item of rawExtractions) {
+    if (!isRecord(item)) {
+      return fail('Registro inválido en milkExtractions.');
+    }
+    const id = item['id'];
+    const startedAt = item['startedAt'];
+    const endedAt = item['endedAt'];
+    const side = item['side'];
+    const volumeMl = item['volumeMl'];
+    const storageLocation = item['storageLocation'];
+    const thawedAt = item['thawedAt'];
+    const discardedAt = item['discardedAt'];
+    const notes = item['notes'];
+
+    if (
+      !isNonEmptyString(id) ||
+      typeof startedAt !== 'number' ||
+      (endedAt !== null && typeof endedAt !== 'number') ||
+      typeof side !== 'string' ||
+      typeof volumeMl !== 'number' ||
+      typeof storageLocation !== 'string' ||
+      (thawedAt !== null && typeof thawedAt !== 'number') ||
+      (discardedAt !== null && typeof discardedAt !== 'number') ||
+      !isNullableString(notes)
+    ) {
+      return fail('Extracción de leche con tipos inválidos.');
+    }
+    if (extractionById.has(id)) {
+      return fail(`ID duplicado en milkExtractions: ${id}.`);
+    }
+
+    const validation = validateMilkExtractionInput({
+      startedAt,
+      endedAt,
+      side: side as ExtractionSide,
+      volumeMl,
+      storageLocation: storageLocation as MilkStorageLocation,
+      thawedAt,
+      discardedAt,
+      notes,
+    });
+    if (!validation.valid) {
+      return fail(`Extracción inválida (${id}): ${validation.error}`);
+    }
+
+    const rec: MilkExtraction = { id, ...validation.normalized };
+    extractionById.set(id, rec);
+    milkExtractions.push(rec);
+  }
+
+  const bottleFeedings: BottleFeeding[] = [];
+  const bottleIds = new Set<string>();
+  for (const item of rawBottles) {
+    if (!isRecord(item)) {
+      return fail('Registro inválido en bottleFeedings.');
+    }
+    const id = item['id'];
+    const fedAt = item['fedAt'];
+    const source = item['source'];
+    const volumeMl = item['volumeMl'];
+    const notes = item['notes'];
+
+    if (
+      !isNonEmptyString(id) ||
+      typeof fedAt !== 'number' ||
+      typeof source !== 'string' ||
+      typeof volumeMl !== 'number' ||
+      !isNullableString(notes)
+    ) {
+      return fail('Mamadera con tipos inválidos.');
+    }
+    if (bottleIds.has(id)) {
+      return fail(`ID duplicado en bottleFeedings: ${id}.`);
+    }
+
+    const validation = validateBottleFeedingInput({
+      fedAt,
+      source: source as BottleSource,
+      volumeMl,
+      notes,
+    });
+    if (!validation.valid) {
+      return fail(`Mamadera inválida (${id}): ${validation.error}`);
+    }
+
+    bottleIds.add(id);
+    bottleFeedings.push({ id, ...validation.normalized });
+  }
+
+  const milkLotConsumptions: MilkLotConsumption[] = [];
+  const consumptionIds = new Set<string>();
+  const consumedByLot = new Map<string, number>();
+
+  for (const item of rawConsumptions) {
+    if (!isRecord(item)) {
+      return fail('Registro inválido en milkLotConsumptions.');
+    }
+    const id = item['id'];
+    const bottleFeedingId = item['bottleFeedingId'];
+    const extractionId = item['extractionId'];
+    const volumeMl = item['volumeMl'];
+
+    if (
+      !isNonEmptyString(id) ||
+      !isNonEmptyString(bottleFeedingId) ||
+      !isNonEmptyString(extractionId) ||
+      !isPositiveInt(volumeMl)
+    ) {
+      return fail('Consumo de lote con campos o volumen inválido.');
+    }
+    if (consumptionIds.has(id)) {
+      return fail(`ID duplicado en milkLotConsumptions: ${id}.`);
+    }
+    if (!bottleIds.has(bottleFeedingId)) {
+      return fail(`Referencia huérfana en milkLotConsumptions hacia mamadera ${bottleFeedingId}.`);
+    }
+    const parentLot = extractionById.get(extractionId);
+    if (!parentLot) {
+      return fail(`Referencia huérfana en milkLotConsumptions hacia lote ${extractionId}.`);
+    }
+
+    const nextConsumed = (consumedByLot.get(extractionId) ?? 0) + volumeMl;
+    if (nextConsumed > parentLot.volumeMl) {
+      return fail(`El consumo total del lote ${extractionId} supera su volumen original.`);
+    }
+    consumedByLot.set(extractionId, nextConsumed);
+
+    consumptionIds.add(id);
+    milkLotConsumptions.push({
+      id,
+      bottleFeedingId,
+      extractionId,
+      volumeMl,
+    });
+  }
+
   return {
     valid: true,
     envelope: {
@@ -347,6 +503,9 @@ export function parseAndValidateBackupJson(
         nursingSegments,
         diaperChanges,
         maternalDiscomforts,
+        milkExtractions,
+        bottleFeedings,
+        milkLotConsumptions,
       },
     },
   };

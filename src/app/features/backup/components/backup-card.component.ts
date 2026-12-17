@@ -69,7 +69,9 @@ import { BackupService } from '../services/backup.service';
               <strong class="text-primary">Contenido:</strong>
               {{ preview.counts.nursingSessions }} toma(s),
               {{ preview.counts.diaperChanges }} pañal(es),
-              {{ preview.counts.maternalDiscomforts }} molestia(s)
+              {{ preview.counts.maternalDiscomforts }} molestia(s),
+              {{ preview.counts.milkExtractions }} lote(s),
+              {{ preview.counts.bottleFeedings }} mamadera(s)
             </p>
           </div>
 

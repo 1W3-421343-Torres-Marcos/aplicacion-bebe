@@ -2,6 +2,11 @@ import { AppSettingKey } from '../../core/database/app-settings.repository';
 import { NursingSegment } from '../breastfeeding/breastfeeding.model';
 import { DiaperChange } from '../diapers/diapers.model';
 import { MaternalDiscomfort } from '../discomforts/discomforts.model';
+import {
+  BottleFeeding,
+  MilkExtraction,
+  MilkLotConsumption,
+} from '../milk-bank/milk-bank.model';
 
 export const CURRENT_BACKUP_FORMAT_VERSION = 1;
 
@@ -24,6 +29,9 @@ export interface EmmaBackupData {
   readonly nursingSegments: readonly NursingSegment[];
   readonly diaperChanges: readonly DiaperChange[];
   readonly maternalDiscomforts: readonly MaternalDiscomfort[];
+  readonly milkExtractions: readonly MilkExtraction[];
+  readonly bottleFeedings: readonly BottleFeeding[];
+  readonly milkLotConsumptions: readonly MilkLotConsumption[];
 }
 
 export interface BackupCounts {
@@ -32,6 +40,9 @@ export interface BackupCounts {
   readonly nursingSegments: number;
   readonly diaperChanges: number;
   readonly maternalDiscomforts: number;
+  readonly milkExtractions: number;
+  readonly bottleFeedings: number;
+  readonly milkLotConsumptions: number;
 }
 
 export interface EmmaBackupEnvelope {

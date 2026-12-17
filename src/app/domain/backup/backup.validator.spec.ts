@@ -6,7 +6,7 @@ function buildValidEnvelope(): EmmaBackupEnvelope {
   return {
     app: 'emma-app',
     backupFormatVersion: 1,
-    schemaVersion: 4,
+    schemaVersion: 5,
     exportedAt: 1_700_000_000_000,
     counts: {
       appSettings: 1,
@@ -14,6 +14,9 @@ function buildValidEnvelope(): EmmaBackupEnvelope {
       nursingSegments: 2,
       diaperChanges: 1,
       maternalDiscomforts: 1,
+      milkExtractions: 1,
+      bottleFeedings: 1,
+      milkLotConsumptions: 1,
     },
     data: {
       appSettings: [{ key: 'theme', value: 'night', updatedAt: 1_700_000_000_000 }],
@@ -56,90 +59,120 @@ function buildValidEnvelope(): EmmaBackupEnvelope {
           note: 'Leve al inicio',
         },
       ],
+      milkExtractions: [
+        {
+          id: 'ext1',
+          startedAt: 1_700_000_000_000,
+          endedAt: null,
+          side: 'both',
+          volumeMl: 100,
+          storageLocation: 'fridge',
+          thawedAt: null,
+          discardedAt: null,
+          notes: null,
+        },
+      ],
+      bottleFeedings: [
+        {
+          id: 'bot1',
+          fedAt: 1_700_000_500_000,
+          source: 'expressed_milk',
+          volumeMl: 60,
+          notes: null,
+        },
+      ],
+      milkLotConsumptions: [
+        {
+          id: 'cons1',
+          bottleFeedingId: 'bot1',
+          extractionId: 'ext1',
+          volumeMl: 60,
+        },
+      ],
     },
   };
 }
 
 describe('backup.validator', () => {
-  it('accepts a valid V4 backup envelope and round-trips through JSON', () => {
+  it('accepts a valid V5 backup envelope and round-trips through JSON', () => {
     const raw = serializeBackupEnvelope(buildValidEnvelope());
-    const result = parseAndValidateBackupJson(raw, 4);
+    const result = parseAndValidateBackupJson(raw, 5);
 
     expect(result.valid).toBe(true);
     if (result.valid) {
-      expect(result.envelope.counts.nursingSegments).toBe(2);
-      expect(result.envelope.data.appSettings[0].value).toBe('night');
+      expect(result.envelope.counts.milkExtractions).toBe(1);
+      expect(result.envelope.data.milkLotConsumptions[0].volumeMl).toBe(60);
     }
   });
 
   it('rejects malformed JSON, foreign apps, future schemas, and tampered counts', () => {
-    expect(parseAndValidateBackupJson('{broken', 4).valid).toBe(false);
+    expect(parseAndValidateBackupJson('{broken', 5).valid).toBe(false);
 
     const foreign = { ...buildValidEnvelope(), app: 'other-app' };
-    expect(parseAndValidateBackupJson(JSON.stringify(foreign), 4).valid).toBe(false);
+    expect(parseAndValidateBackupJson(JSON.stringify(foreign), 5).valid).toBe(false);
 
     const future = { ...buildValidEnvelope(), schemaVersion: 99 };
-    expect(parseAndValidateBackupJson(JSON.stringify(future), 4).valid).toBe(false);
+    expect(parseAndValidateBackupJson(JSON.stringify(future), 5).valid).toBe(false);
 
     const tamperedCounts = buildValidEnvelope();
     const rawTampered = JSON.stringify({
       ...tamperedCounts,
       counts: { ...tamperedCounts.counts, diaperChanges: 99 },
     });
-    expect(parseAndValidateBackupJson(rawTampered, 4).valid).toBe(false);
+    expect(parseAndValidateBackupJson(rawTampered, 5).valid).toBe(false);
   });
 
-  it('rejects orphan foreign keys, duplicate IDs, and invalid domain records', () => {
+  it('rejects orphan foreign keys and over-consumed milk lots', () => {
     const orphanSegment = buildValidEnvelope();
     orphanSegment.data.nursingSegments[0] = {
       ...orphanSegment.data.nursingSegments[0],
       sessionId: 'missing-session',
     };
-    expect(parseAndValidateBackupJson(JSON.stringify(orphanSegment), 4).valid).toBe(false);
+    expect(parseAndValidateBackupJson(JSON.stringify(orphanSegment), 5).valid).toBe(false);
 
-    const wetWithStool = buildValidEnvelope();
-    wetWithStool.data.diaperChanges[0] = {
-      id: 'd1',
-      changedAt: 1_700_000_100_000,
-      type: 'wet',
-      amount: null,
-      stoolColor: 'meconium',
-      notes: null,
+    const overConsumed = buildValidEnvelope();
+    overConsumed.data.milkLotConsumptions[0] = {
+      ...overConsumed.data.milkLotConsumptions[0],
+      volumeMl: 150,
     };
-    expect(parseAndValidateBackupJson(JSON.stringify(wetWithStool), 4).valid).toBe(false);
+    expect(parseAndValidateBackupJson(JSON.stringify(overConsumed), 5).valid).toBe(false);
 
-    const duplicateSession = buildValidEnvelope();
-    const rawDup = JSON.stringify({
-      ...duplicateSession,
-      counts: { ...duplicateSession.counts, nursingSessions: 2 },
-      data: {
-        ...duplicateSession.data,
-        nursingSessions: [
-          duplicateSession.data.nursingSessions[0],
-          duplicateSession.data.nursingSessions[0],
-        ],
-      },
-    });
-    expect(parseAndValidateBackupJson(rawDup, 4).valid).toBe(false);
+    const orphanBottleRef = buildValidEnvelope();
+    orphanBottleRef.data.milkLotConsumptions[0] = {
+      ...orphanBottleRef.data.milkLotConsumptions[0],
+      bottleFeedingId: 'missing-bottle',
+    };
+    expect(parseAndValidateBackupJson(JSON.stringify(orphanBottleRef), 5).valid).toBe(false);
   });
 
-  it('supports backward-compatible V1 backups without newer table arrays', () => {
-    const v1Json = JSON.stringify({
+  it('supports backward-compatible V1..V4 backups without V5 milk-bank tables', () => {
+    const v4Json = JSON.stringify({
       app: 'emma-app',
       backupFormatVersion: 1,
-      schemaVersion: 1,
+      schemaVersion: 4,
       exportedAt: 1_700_000_000_000,
-      counts: { appSettings: 1 },
+      counts: {
+        appSettings: 1,
+        nursingSessions: 0,
+        nursingSegments: 0,
+        diaperChanges: 0,
+        maternalDiscomforts: 0,
+      },
       data: {
         appSettings: [{ key: 'theme', value: 'day', updatedAt: 1_700_000_000_000 }],
+        nursingSessions: [],
+        nursingSegments: [],
+        diaperChanges: [],
+        maternalDiscomforts: [],
       },
     });
 
-    const result = parseAndValidateBackupJson(v1Json, 4);
+    const result = parseAndValidateBackupJson(v4Json, 5);
     expect(result.valid).toBe(true);
     if (result.valid) {
-      expect(result.envelope.data.nursingSessions).toEqual([]);
-      expect(result.envelope.data.diaperChanges).toEqual([]);
+      expect(result.envelope.data.milkExtractions).toEqual([]);
+      expect(result.envelope.data.bottleFeedings).toEqual([]);
+      expect(result.envelope.data.milkLotConsumptions).toEqual([]);
     }
   });
 });

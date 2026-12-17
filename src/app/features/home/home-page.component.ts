@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { oppositeBreastSide } from '../../domain/breastfeeding/breastfeeding.calculator';
 import {
   formatDurationShortEs,
@@ -34,11 +35,13 @@ import {
   NursingSessionSheetComponent,
 } from '../nursing/components/nursing-session-sheet.component';
 import { NursingTimerService } from '../nursing/services/nursing-timer.service';
+import { MilkBankService } from '../milk-bank/services/milk-bank.service';
 
 @Component({
   selector: 'app-home-page',
   standalone: true,
   imports: [
+    RouterLink,
     ModuleCardComponent,
     SideBalanceBarComponent,
     NursingHistoryListComponent,
@@ -207,6 +210,19 @@ import { NursingTimerService } from '../nursing/services/nursing-timer.service';
       </app-module-card>
 
       <app-module-card
+        title="Banco de leche"
+        [subtitle]="milkBankSubtitle()"
+        accent="milk"
+      >
+        <a
+          routerLink="/milk-bank"
+          class="w-full min-h-[48px] px-4 rounded-2xl bg-app border border-milk text-primary font-semibold text-sm flex items-center justify-center"
+        >
+          Abrir banco y mamadera
+        </a>
+      </app-module-card>
+
+      <app-module-card
         title="Balance de hoy"
         subtitle="Proporción Izquierdo vs. Derecho"
         accent="nursing"
@@ -283,6 +299,7 @@ export class HomePageComponent {
   protected readonly nursingTimer = inject(NursingTimerService);
   protected readonly diapersService = inject(DiapersService);
   protected readonly discomfortsService = inject(DiscomfortsService);
+  protected readonly milkBankService = inject(MilkBankService);
 
   protected readonly liveNotes = signal<string>('');
   protected readonly sheetOpen = signal<boolean>(false);
@@ -330,6 +347,11 @@ export class HomePageComponent {
     }
     const top = grouped[0];
     return `Hoy: ${totalToday} registro(s) · principal: ${formatSymptomTypeEs(top.symptomType)} (${formatAffectedSideEs(top.affectedSide)}, ${formatSeverityEs(top.maxSeverity)})`;
+  });
+
+  protected readonly milkBankSubtitle = computed(() => {
+    const summary = this.milkBankService.inventorySummary();
+    return `Stock FIFO: ${summary.totalAvailableMl} ml disponibles · Extraído hoy: ${this.milkBankService.todayExtractedMl()} ml`;
   });
 
   protected readonly activeSubtitle = computed(() => {

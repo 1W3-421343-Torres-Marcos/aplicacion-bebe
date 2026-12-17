@@ -7,16 +7,18 @@ import { SqlJsTestAdapter } from '../../../core/database/sqljs-test.adapter';
 import { serializeBackupEnvelope } from '../../../domain/backup/backup.validator';
 import { DiapersRepository } from '../../diapers/data/diapers.repository';
 import { DiscomfortsRepository } from '../../discomforts/data/discomforts.repository';
+import { MilkBankRepository } from '../../milk-bank/data/milk-bank.repository';
 import { NursingRepository } from '../../nursing/data/nursing.repository';
 import { BackupRepository } from './backup.repository';
 
-describe('BackupRepository (SQLite round-trip & atomic rollback)', () => {
+describe('BackupRepository (V5 SQLite round-trip & atomic rollback)', () => {
   let db: SqlJsTestAdapter;
   let backupRepo: BackupRepository;
   let settingsRepo: AppSettingsRepository;
   let nursingRepo: NursingRepository;
   let diapersRepo: DiapersRepository;
   let discomfortsRepo: DiscomfortsRepository;
+  let milkBankRepo: MilkBankRepository;
 
   beforeEach(async () => {
     db = new SqlJsTestAdapter();
@@ -28,13 +30,14 @@ describe('BackupRepository (SQLite round-trip & atomic rollback)', () => {
     nursingRepo = new NursingRepository(db);
     diapersRepo = new DiapersRepository(db);
     discomfortsRepo = new DiscomfortsRepository(db);
+    milkBankRepo = new MilkBankRepository(db, settingsRepo);
   });
 
   afterEach(async () => {
     await db.close();
   });
 
-  it('exports all raw tables and restores an exact replica into a clean database', async () => {
+  it('exports all V5 raw tables and restores an exact replica into a clean database', async () => {
     const t0 = 1_700_000_000_000;
     await settingsRepo.set('theme', 'night', t0);
     await nursingRepo.saveManualSession({
@@ -58,11 +61,34 @@ describe('BackupRepository (SQLite round-trip & atomic rollback)', () => {
       severity: 'mild',
       note: 'Al inicio',
     });
+    await milkBankRepo.saveExtraction({
+      startedAt: t0,
+      endedAt: null,
+      side: 'both',
+      volumeMl: 100,
+      storageLocation: 'fridge',
+      thawedAt: null,
+      discardedAt: null,
+      notes: null,
+    });
+    await milkBankRepo.saveBottleFeeding(
+      {
+        fedAt: t0 + 400_000,
+        source: 'expressed_milk',
+        volumeMl: 60,
+        notes: 'FIFO',
+      },
+      undefined,
+      t0 + 400_000,
+    );
 
     const exported = await backupRepo.exportDatabase(t0 + 500_000);
+    expect(exported.counts.milkExtractions).toBe(1);
+    expect(exported.counts.bottleFeedings).toBe(1);
+    expect(exported.counts.milkLotConsumptions).toBe(1);
+
     const json = serializeBackupEnvelope(exported);
 
-    // Restore into a brand-new database.
     const cleanDb = new SqlJsTestAdapter();
     await cleanDb.open();
     await new MigrationRunner().run(cleanDb, ALL_MIGRATIONS);
@@ -90,7 +116,6 @@ describe('BackupRepository (SQLite round-trip & atomic rollback)', () => {
     await settingsRepo.set('theme', 'night', t0);
     await diapersRepo.quickCreate('wet', t0 + 1000);
 
-    // Create a valid JSON backup containing a discomfort record.
     const validPayload = await backupRepo.exportDatabase(t0);
     const incomingJson = serializeBackupEnvelope({
       ...validPayload,
@@ -117,7 +142,6 @@ describe('BackupRepository (SQLite round-trip & atomic rollback)', () => {
       },
     });
 
-    // Proxy DB that fails specifically when inserting into maternal_discomforts after DELETEs ran.
     const failingDb: SqlDatabasePort = {
       open: () => db.open(),
       execute: (sql: string) => db.execute(sql),
@@ -138,7 +162,6 @@ describe('BackupRepository (SQLite round-trip & atomic rollback)', () => {
     const failingRepo = new BackupRepository(failingDb);
     await expect(failingRepo.restoreDatabase(incomingJson)).rejects.toThrow(/Simulated/);
 
-    // Original data must remain 100% intact thanks to transaction ROLLBACK.
     expect(await settingsRepo.get('theme')).toBe('night');
     expect(await diapersRepo.listChanges()).toHaveLength(1);
     expect(await discomfortsRepo.listAll()).toHaveLength(0);

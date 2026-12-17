@@ -21,6 +21,14 @@ import {
   DiscomfortSymptomType,
   MaternalDiscomfort,
 } from '../../../domain/discomforts/discomforts.model';
+import {
+  BottleFeeding,
+  BottleSource,
+  ExtractionSide,
+  MilkExtraction,
+  MilkLotConsumption,
+  MilkStorageLocation,
+} from '../../../domain/milk-bank/milk-bank.model';
 
 interface AppSettingDbRow extends Record<string, unknown> {
   key: AppSettingKey;
@@ -61,6 +69,33 @@ interface DiscomfortDbRow extends Record<string, unknown> {
   note: string | null;
 }
 
+interface MilkExtractionDbRow extends Record<string, unknown> {
+  id: string;
+  started_at: number;
+  ended_at: number | null;
+  side: ExtractionSide;
+  volume_ml: number;
+  storage_location: MilkStorageLocation;
+  thawed_at: number | null;
+  discarded_at: number | null;
+  notes: string | null;
+}
+
+interface BottleFeedingDbRow extends Record<string, unknown> {
+  id: string;
+  fed_at: number;
+  source: BottleSource;
+  volume_ml: number;
+  notes: string | null;
+}
+
+interface MilkConsumptionDbRow extends Record<string, unknown> {
+  id: string;
+  bottle_feeding_id: string;
+  extraction_id: string;
+  volume_ml: number;
+}
+
 /** Transactional SQLite exporter and atomic restorer for full JSON backups. */
 export class BackupRepository {
   constructor(private readonly db: SqlDatabasePort) {}
@@ -70,24 +105,41 @@ export class BackupRepository {
   }
 
   async exportDatabase(nowMs: number = Date.now()): Promise<EmmaBackupEnvelope> {
-    const [settingRows, sessionRows, segmentRows, diaperRows, discomfortRows] =
-      await Promise.all([
-        this.db.query<AppSettingDbRow>(
-          'SELECT key, value, updated_at FROM app_settings ORDER BY key ASC',
-        ),
-        this.db.query<NursingSessionDbRow>(
-          'SELECT id, started_at, ended_at, notes FROM nursing_sessions ORDER BY started_at ASC, id ASC',
-        ),
-        this.db.query<NursingSegmentDbRow>(
-          'SELECT id, session_id, side, started_at, ended_at FROM nursing_segments ORDER BY started_at ASC, id ASC',
-        ),
-        this.db.query<DiaperDbRow>(
-          'SELECT id, changed_at, type, amount, stool_color, notes FROM diaper_changes ORDER BY changed_at ASC, id ASC',
-        ),
-        this.db.query<DiscomfortDbRow>(
-          'SELECT id, recorded_at, symptom_type, affected_side, severity, note FROM maternal_discomforts ORDER BY recorded_at ASC, id ASC',
-        ),
-      ]);
+    const [
+      settingRows,
+      sessionRows,
+      segmentRows,
+      diaperRows,
+      discomfortRows,
+      extractionRows,
+      bottleRows,
+      consumptionRows,
+    ] = await Promise.all([
+      this.db.query<AppSettingDbRow>(
+        'SELECT key, value, updated_at FROM app_settings ORDER BY key ASC',
+      ),
+      this.db.query<NursingSessionDbRow>(
+        'SELECT id, started_at, ended_at, notes FROM nursing_sessions ORDER BY started_at ASC, id ASC',
+      ),
+      this.db.query<NursingSegmentDbRow>(
+        'SELECT id, session_id, side, started_at, ended_at FROM nursing_segments ORDER BY started_at ASC, id ASC',
+      ),
+      this.db.query<DiaperDbRow>(
+        'SELECT id, changed_at, type, amount, stool_color, notes FROM diaper_changes ORDER BY changed_at ASC, id ASC',
+      ),
+      this.db.query<DiscomfortDbRow>(
+        'SELECT id, recorded_at, symptom_type, affected_side, severity, note FROM maternal_discomforts ORDER BY recorded_at ASC, id ASC',
+      ),
+      this.db.query<MilkExtractionDbRow>(
+        'SELECT id, started_at, ended_at, side, volume_ml, storage_location, thawed_at, discarded_at, notes FROM milk_extractions ORDER BY started_at ASC, id ASC',
+      ),
+      this.db.query<BottleFeedingDbRow>(
+        'SELECT id, fed_at, source, volume_ml, notes FROM bottle_feedings ORDER BY fed_at ASC, id ASC',
+      ),
+      this.db.query<MilkConsumptionDbRow>(
+        'SELECT id, bottle_feeding_id, extraction_id, volume_ml FROM milk_lot_consumptions ORDER BY id ASC',
+      ),
+    ]);
 
     const appSettings: AppSettingBackupRecord[] = settingRows.map((row) => ({
       key: row.key,
@@ -128,6 +180,33 @@ export class BackupRepository {
       note: row.note,
     }));
 
+    const milkExtractions: MilkExtraction[] = extractionRows.map((row) => ({
+      id: row.id,
+      startedAt: Number(row.started_at),
+      endedAt: row.ended_at === null ? null : Number(row.ended_at),
+      side: row.side,
+      volumeMl: Number(row.volume_ml),
+      storageLocation: row.storage_location,
+      thawedAt: row.thawed_at === null ? null : Number(row.thawed_at),
+      discardedAt: row.discarded_at === null ? null : Number(row.discarded_at),
+      notes: row.notes,
+    }));
+
+    const bottleFeedings: BottleFeeding[] = bottleRows.map((row) => ({
+      id: row.id,
+      fedAt: Number(row.fed_at),
+      source: row.source,
+      volumeMl: Number(row.volume_ml),
+      notes: row.notes,
+    }));
+
+    const milkLotConsumptions: MilkLotConsumption[] = consumptionRows.map((row) => ({
+      id: row.id,
+      bottleFeedingId: row.bottle_feeding_id,
+      extractionId: row.extraction_id,
+      volumeMl: Number(row.volume_ml),
+    }));
+
     return {
       app: 'emma-app',
       backupFormatVersion: CURRENT_BACKUP_FORMAT_VERSION,
@@ -139,6 +218,9 @@ export class BackupRepository {
         nursingSegments: nursingSegments.length,
         diaperChanges: diaperChanges.length,
         maternalDiscomforts: maternalDiscomforts.length,
+        milkExtractions: milkExtractions.length,
+        bottleFeedings: bottleFeedings.length,
+        milkLotConsumptions: milkLotConsumptions.length,
       },
       data: {
         appSettings,
@@ -146,6 +228,9 @@ export class BackupRepository {
         nursingSegments,
         diaperChanges,
         maternalDiscomforts,
+        milkExtractions,
+        bottleFeedings,
+        milkLotConsumptions,
       },
     };
   }
@@ -163,7 +248,10 @@ export class BackupRepository {
 
     await this.db.beginTransaction();
     try {
-      // Clear tables in reverse FK dependency order.
+      // Clear tables in reverse FK dependency order (respecting ON DELETE RESTRICT).
+      await this.db.run('DELETE FROM milk_lot_consumptions');
+      await this.db.run('DELETE FROM bottle_feedings');
+      await this.db.run('DELETE FROM milk_extractions');
       await this.db.run('DELETE FROM nursing_segments');
       await this.db.run('DELETE FROM nursing_sessions');
       await this.db.run('DELETE FROM diaper_changes');
@@ -216,6 +304,43 @@ export class BackupRepository {
             discomfort.affectedSide,
             discomfort.severity,
             discomfort.note,
+          ],
+        );
+      }
+
+      for (const extraction of data.milkExtractions) {
+        await this.db.run(
+          `INSERT INTO milk_extractions (id, started_at, ended_at, side, volume_ml, storage_location, thawed_at, discarded_at, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            extraction.id,
+            extraction.startedAt,
+            extraction.endedAt,
+            extraction.side,
+            extraction.volumeMl,
+            extraction.storageLocation,
+            extraction.thawedAt,
+            extraction.discardedAt,
+            extraction.notes,
+          ],
+        );
+      }
+
+      for (const bottle of data.bottleFeedings) {
+        await this.db.run(
+          'INSERT INTO bottle_feedings (id, fed_at, source, volume_ml, notes) VALUES (?, ?, ?, ?, ?)',
+          [bottle.id, bottle.fedAt, bottle.source, bottle.volumeMl, bottle.notes],
+        );
+      }
+
+      for (const consumption of data.milkLotConsumptions) {
+        await this.db.run(
+          'INSERT INTO milk_lot_consumptions (id, bottle_feeding_id, extraction_id, volume_ml) VALUES (?, ?, ?, ?)',
+          [
+            consumption.id,
+            consumption.bottleFeedingId,
+            consumption.extractionId,
+            consumption.volumeMl,
           ],
         );
       }

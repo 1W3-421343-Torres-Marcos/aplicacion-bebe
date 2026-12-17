@@ -1,11 +1,14 @@
 import { Injectable, computed, signal } from '@angular/core';
 import {
+  allocateMilkFifo,
   buildInventorySummary,
   evaluateMilkLots,
 } from '../../../domain/milk-bank/milk-bank.calculator';
 import {
   BottleFeeding,
+  BottleFeedingInput,
   DEFAULT_MILK_EXPIRY_CONFIG,
+  FifoAllocationResult,
   MilkExpiryConfig,
   MilkExtraction,
   MilkExtractionInput,
@@ -145,5 +148,42 @@ export class MilkBankService {
     this.error.set(null);
     await this.repository.saveExpiryConfig(config, this.clock());
     await this.refresh();
+  }
+
+  previewFifoAllocation(
+    volumeMl: number,
+    excludeBottleId?: string,
+  ): FifoAllocationResult {
+    const filteredConsumptions = excludeBottleId
+      ? this.consumptions().filter((c) => c.bottleFeedingId !== excludeBottleId)
+      : this.consumptions();
+    const evaluated = evaluateMilkLots(
+      this.extractions(),
+      filteredConsumptions,
+      this.clock(),
+      this.expiryConfig(),
+    );
+    return allocateMilkFifo(volumeMl, evaluated);
+  }
+
+  async saveBottleFeeding(
+    input: BottleFeedingInput,
+    existingId?: string,
+  ): Promise<void> {
+    this.error.set(null);
+    await this.repository.saveBottleFeeding(input, existingId, this.clock());
+    await this.refresh();
+  }
+
+  async removeBottleFeeding(id: string): Promise<void> {
+    this.error.set(null);
+    try {
+      await this.repository.deleteBottleFeeding(id);
+      await this.refresh();
+    } catch (err) {
+      this.error.set(
+        err instanceof Error ? err.message : 'No se pudo eliminar la mamadera.',
+      );
+    }
   }
 }

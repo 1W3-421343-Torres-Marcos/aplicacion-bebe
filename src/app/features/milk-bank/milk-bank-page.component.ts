@@ -3,9 +3,18 @@ import {
   formatExtractionSideEs,
   formatStorageLocationEs,
 } from '../../domain/milk-bank/milk-bank.formatter';
-import { MilkExpiryConfig, MilkExtraction } from '../../domain/milk-bank/milk-bank.model';
+import {
+  BottleFeeding,
+  MilkExpiryConfig,
+  MilkExtraction,
+} from '../../domain/milk-bank/milk-bank.model';
 import { BottomSheetComponent } from '../../shared/components/bottom-sheet/bottom-sheet.component';
 import { ModuleCardComponent } from '../../shared/components/module-card/module-card.component';
+import {
+  BottleFeedingSavedEvent,
+  BottleFeedingSheetComponent,
+} from './components/bottle-feeding-sheet.component';
+import { BottleHistoryListComponent } from './components/bottle-history-list.component';
 import { ExpirySettingsSheetComponent } from './components/expiry-settings-sheet.component';
 import {
   ExtractionSavedEvent,
@@ -30,6 +39,8 @@ function formatExtractionTime(timestampMs: number): string {
     MilkInventoryListComponent,
     ExtractionSheetComponent,
     ExpirySettingsSheetComponent,
+    BottleFeedingSheetComponent,
+    BottleHistoryListComponent,
     BottomSheetComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,7 +77,7 @@ function formatExtractionTime(timestampMs: number): string {
               {{ summary().totalAvailableMl }} ml
             </span>
             <span class="text-xs text-muted tabular-nums">
-              Extraído hoy: {{ milkBank.todayExtractedMl() }} ml
+              Hoy: +{{ milkBank.todayExtractedMl() }} ml · Mamadera: {{ milkBank.todayBottleExpressedMl() + milkBank.todayBottleFormulaMl() }} ml
             </span>
           </div>
 
@@ -102,13 +113,22 @@ function formatExtractionTime(timestampMs: number): string {
             </p>
           }
 
-          <button
-            type="button"
-            (click)="openCreateExtraction()"
-            class="w-full min-h-[52px] px-4 rounded-2xl bg-milk text-primary font-bold text-sm"
-          >
-            + Registrar extracción
-          </button>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              (click)="openCreateExtraction()"
+              class="min-h-[52px] px-3 rounded-2xl bg-milk text-primary font-bold text-sm"
+            >
+              + Extracción
+            </button>
+            <button
+              type="button"
+              (click)="openCreateBottle()"
+              class="min-h-[52px] px-3 rounded-2xl bg-app border-2 border-milk text-primary font-bold text-sm"
+            >
+              + Mamadera
+            </button>
+          </div>
         </div>
       </app-module-card>
 
@@ -225,12 +245,15 @@ function formatExtractionTime(timestampMs: number): string {
         @case ('bottles') {
           <app-module-card
             title="Tomas en mamadera"
-            subtitle="Disponible en el paso F5.3"
+            subtitle="Editar o borrar restituye automáticamente el stock FIFO"
             accent="milk"
           >
-            <p class="text-sm text-muted">
-              Acá se integrará el registro de mamaderas descontando stock FIFO o fórmula.
-            </p>
+            <app-bottle-history-list
+              [feedings]="milkBank.bottleFeedings()"
+              [consumptions]="milkBank.consumptions()"
+              (editRequested)="openEditBottle($event)"
+              (deleteRequested)="requestDeleteBottle($event)"
+            />
           </app-module-card>
         }
       }
@@ -241,6 +264,13 @@ function formatExtractionTime(timestampMs: number): string {
       [editingExtraction]="editingExtraction()"
       (closed)="closeExtractionSheet()"
       (saved)="onSaveExtraction($event)"
+    />
+
+    <app-bottle-feeding-sheet
+      [open]="bottleSheetOpen()"
+      [editingBottle]="editingBottle()"
+      (closed)="closeBottleSheet()"
+      (saved)="onSaveBottle($event)"
     />
 
     <app-expiry-settings-sheet
@@ -305,6 +335,34 @@ function formatExtractionTime(timestampMs: number): string {
         </div>
       </div>
     </app-bottom-sheet>
+
+    <app-bottom-sheet
+      [open]="deletingBottle() !== null"
+      title="Eliminar mamadera"
+      (closed)="deletingBottle.set(null)"
+    >
+      <div class="space-y-4">
+        <p class="text-sm text-muted">
+          ¿Querés borrar esta toma en mamadera? Si descontó leche del banco, los ml volverán automáticamente a sus lotes originales.
+        </p>
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            (click)="deletingBottle.set(null)"
+            class="min-h-[52px] rounded-2xl border border-subtle bg-app text-primary font-semibold text-sm"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="confirmDeleteBottle()"
+            class="min-h-[52px] rounded-2xl bg-discomfort text-primary font-bold text-sm"
+          >
+            Sí, eliminar
+          </button>
+        </div>
+      </div>
+    </app-bottom-sheet>
   `,
 })
 export class MilkBankPageComponent {
@@ -313,9 +371,12 @@ export class MilkBankPageComponent {
   protected readonly activeTab = signal<MilkBankTab>('inventory');
   protected readonly extractionSheetOpen = signal<boolean>(false);
   protected readonly editingExtraction = signal<MilkExtraction | null>(null);
+  protected readonly bottleSheetOpen = signal<boolean>(false);
+  protected readonly editingBottle = signal<BottleFeeding | null>(null);
   protected readonly settingsOpen = signal<boolean>(false);
   protected readonly discardingLot = signal<MilkExtraction | null>(null);
   protected readonly deletingExtraction = signal<MilkExtraction | null>(null);
+  protected readonly deletingBottle = signal<BottleFeeding | null>(null);
 
   protected readonly summary = this.milkBank.inventorySummary;
 
@@ -351,6 +412,26 @@ export class MilkBankPageComponent {
     this.closeExtractionSheet();
   }
 
+  protected openCreateBottle(): void {
+    this.editingBottle.set(null);
+    this.bottleSheetOpen.set(true);
+  }
+
+  protected openEditBottle(bottle: BottleFeeding): void {
+    this.editingBottle.set(bottle);
+    this.bottleSheetOpen.set(true);
+  }
+
+  protected closeBottleSheet(): void {
+    this.bottleSheetOpen.set(false);
+    this.editingBottle.set(null);
+  }
+
+  protected async onSaveBottle(event: BottleFeedingSavedEvent): Promise<void> {
+    await this.milkBank.saveBottleFeeding(event.input, event.existingId);
+    this.closeBottleSheet();
+  }
+
   protected async onSaveExpiryConfig(config: MilkExpiryConfig): Promise<void> {
     await this.milkBank.updateExpiryConfig(config);
     this.settingsOpen.set(false);
@@ -381,6 +462,18 @@ export class MilkBankPageComponent {
     this.deletingExtraction.set(null);
     if (target) {
       await this.milkBank.removeExtraction(target.id);
+    }
+  }
+
+  protected requestDeleteBottle(bottle: BottleFeeding): void {
+    this.deletingBottle.set(bottle);
+  }
+
+  protected async confirmDeleteBottle(): Promise<void> {
+    const target = this.deletingBottle();
+    this.deletingBottle.set(null);
+    if (target) {
+      await this.milkBank.removeBottleFeeding(target.id);
     }
   }
 }

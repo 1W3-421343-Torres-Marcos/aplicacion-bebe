@@ -1,11 +1,15 @@
 import { AppSettingsRepository } from '../../../core/database/app-settings.repository';
 import { SqlDatabasePort } from '../../../core/database/sql-database.port';
 import {
+  allocateMilkFifo,
+  evaluateMilkLots,
   sanitizeExpiryConfig,
+  validateBottleFeedingInput,
   validateMilkExtractionInput,
 } from '../../../domain/milk-bank/milk-bank.calculator';
 import {
   BottleFeeding,
+  BottleFeedingInput,
   BottleSource,
   DEFAULT_MILK_EXPIRY_CONFIG,
   ExtractionSide,
@@ -84,7 +88,7 @@ function mapConsumption(row: MilkConsumptionRow): MilkLotConsumption {
   };
 }
 
-/** SQLite repository for pump extractions, expiry settings, and lot consumptions. */
+/** Transactional SQLite repository for pump extractions, FIFO bottles, and expiry settings. */
 export class MilkBankRepository {
   constructor(
     private readonly db: SqlDatabasePort,
@@ -147,6 +151,14 @@ export class MilkBankRepository {
       'SELECT id, fed_at, source, volume_ml, notes FROM bottle_feedings ORDER BY fed_at DESC, id DESC',
     );
     return rows.map(mapBottle);
+  }
+
+  async getBottleFeedingById(id: string): Promise<BottleFeeding | null> {
+    const rows = await this.db.query<BottleFeedingRow>(
+      'SELECT id, fed_at, source, volume_ml, notes FROM bottle_feedings WHERE id = ? LIMIT 1',
+      [id],
+    );
+    return rows[0] ? mapBottle(rows[0]) : null;
   }
 
   async listLotConsumptions(): Promise<MilkLotConsumption[]> {
@@ -282,5 +294,87 @@ export class MilkBankRepository {
       );
     }
     await this.db.run('DELETE FROM milk_extractions WHERE id = ?', [id]);
+  }
+
+  async saveBottleFeeding(
+    input: BottleFeedingInput,
+    existingId?: string,
+    nowMs: number = Date.now(),
+  ): Promise<BottleFeeding> {
+    const validation = validateBottleFeedingInput(input);
+    if (!validation.valid) {
+      throw new Error(validation.error);
+    }
+
+    const clean = validation.normalized;
+    const bottleId = existingId ?? this.idGenerator();
+    const expiryConfig = await this.getExpiryConfig();
+
+    await this.db.beginTransaction();
+    try {
+      if (existingId) {
+        const existing = await this.getBottleFeedingById(existingId);
+        if (!existing) {
+          throw new Error('La toma en mamadera a editar ya no existe.');
+        }
+        await this.db.run(
+          'DELETE FROM milk_lot_consumptions WHERE bottle_feeding_id = ?',
+          [existingId],
+        );
+      }
+
+      let allocations: readonly { extractionId: string; volumeMl: number }[] = [];
+
+      if (clean.source === 'expressed_milk') {
+        const [extractions, consumptions] = await Promise.all([
+          this.listExtractions(),
+          this.listLotConsumptions(),
+        ]);
+        const evaluated = evaluateMilkLots(extractions, consumptions, nowMs, expiryConfig);
+        const allocation = allocateMilkFifo(clean.volumeMl, evaluated);
+        if (!allocation.ok) {
+          throw new Error(allocation.error);
+        }
+        allocations = allocation.allocations;
+      }
+
+      if (existingId) {
+        await this.db.run(
+          'UPDATE bottle_feedings SET fed_at = ?, source = ?, volume_ml = ?, notes = ? WHERE id = ?',
+          [clean.fedAt, clean.source, clean.volumeMl, clean.notes, existingId],
+        );
+      } else {
+        await this.db.run(
+          'INSERT INTO bottle_feedings (id, fed_at, source, volume_ml, notes) VALUES (?, ?, ?, ?, ?)',
+          [bottleId, clean.fedAt, clean.source, clean.volumeMl, clean.notes],
+        );
+      }
+
+      for (const slice of allocations) {
+        await this.db.run(
+          'INSERT INTO milk_lot_consumptions (id, bottle_feeding_id, extraction_id, volume_ml) VALUES (?, ?, ?, ?)',
+          [this.idGenerator(), bottleId, slice.extractionId, slice.volumeMl],
+        );
+      }
+
+      await this.db.commitTransaction();
+    } catch (error) {
+      try {
+        await this.db.rollbackTransaction();
+      } catch {
+        // Keep original error.
+      }
+      throw error;
+    }
+
+    const saved = await this.getBottleFeedingById(bottleId);
+    if (!saved) {
+      throw new Error('No se pudo leer la mamadera guardada.');
+    }
+    return saved;
+  }
+
+  async deleteBottleFeeding(id: string): Promise<void> {
+    await this.db.run('DELETE FROM bottle_feedings WHERE id = ?', [id]);
   }
 }

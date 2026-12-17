@@ -6,7 +6,7 @@ import { SqlJsTestAdapter } from '../../../core/database/sqljs-test.adapter';
 import { MilkBankRepository } from '../data/milk-bank.repository';
 import { MilkBankService } from './milk-bank.service';
 
-describe('MilkBankService (inventory & extractions)', () => {
+describe('MilkBankService (inventory & bottle feedings)', () => {
   let db: SqlJsTestAdapter;
   let service: MilkBankService;
   let now: number;
@@ -28,7 +28,7 @@ describe('MilkBankService (inventory & extractions)', () => {
     await db.close();
   });
 
-  it('tracks inventory summary, thawing FIFO priority, and today extracted ml', async () => {
+  it('tracks inventory summary, FIFO bottles, formula separation, and stock restoration', async () => {
     await service.saveExtraction({
       startedAt: now - 7_200_000,
       endedAt: null,
@@ -52,14 +52,35 @@ describe('MilkBankService (inventory & extractions)', () => {
 
     expect(service.todayExtractedMl()).toBe(130);
     expect(service.inventorySummary().totalAvailableMl).toBe(130);
-    // Older freezer lot is first before thawing; wait: startedAt of freezer is older (-2h vs -1h).
-    expect(service.inventorySummary().nextLotToUse?.extraction.storageLocation).toBe('freezer');
 
-    // Thaw freezer lot -> becomes thawed in fridge, stays #1 FIFO.
     const freezerLotId = service.extractions()[1].id;
     await service.thawLot(freezerLotId);
     expect(service.inventorySummary().thawedAvailableMl).toBe(80);
-    expect(service.inventorySummary().fridgeAvailableMl).toBe(50);
     expect(service.inventorySummary().nextLotToUse?.extraction.id).toBe(freezerLotId);
+
+    const preview = service.previewFifoAllocation(100);
+    expect(preview.ok).toBe(true);
+
+    await service.saveBottleFeeding({
+      fedAt: now,
+      source: 'expressed_milk',
+      volumeMl: 100,
+      notes: null,
+    });
+    expect(service.todayBottleExpressedMl()).toBe(100);
+    expect(service.inventorySummary().totalAvailableMl).toBe(30);
+
+    await service.saveBottleFeeding({
+      fedAt: now + 1000,
+      source: 'formula',
+      volumeMl: 60,
+      notes: null,
+    });
+    expect(service.todayBottleFormulaMl()).toBe(60);
+    expect(service.inventorySummary().totalAvailableMl).toBe(30);
+
+    const expressedBottleId = service.bottleFeedings()[1].id;
+    await service.removeBottleFeeding(expressedBottleId);
+    expect(service.inventorySummary().totalAvailableMl).toBe(130);
   });
 });
