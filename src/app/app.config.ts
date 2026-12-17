@@ -12,6 +12,7 @@ import { SQL_DATABASE_PORT, SqlDatabasePort } from './core/database/sql-database
 import { SqliteService } from './core/database/sqlite.service';
 import { AppTheme } from './core/theme/theme.model';
 import { ThemeService } from './core/theme/theme.service';
+import { BackupRepository } from './features/backup/data/backup.repository';
 import { DiapersRepository } from './features/diapers/data/diapers.repository';
 import { DiapersService } from './features/diapers/services/diapers.service';
 import { DiscomfortsRepository } from './features/discomforts/data/discomforts.repository';
@@ -42,6 +43,11 @@ export const appConfig: ApplicationConfig = {
     {
       provide: DiscomfortsRepository,
       useFactory: (db: SqlDatabasePort) => new DiscomfortsRepository(db),
+      deps: [SQL_DATABASE_PORT],
+    },
+    {
+      provide: BackupRepository,
+      useFactory: (db: SqlDatabasePort) => new BackupRepository(db),
       deps: [SQL_DATABASE_PORT],
     },
     provideAppInitializer(async () => {

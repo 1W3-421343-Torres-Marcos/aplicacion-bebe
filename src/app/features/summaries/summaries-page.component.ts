@@ -12,12 +12,13 @@ import {
 } from '../../domain/discomforts/discomforts.formatter';
 import { ModuleCardComponent } from '../../shared/components/module-card/module-card.component';
 import { SideBalanceBarComponent } from '../../shared/components/side-balance-bar/side-balance-bar.component';
+import { BackupCardComponent } from '../backup/components/backup-card.component';
 import { SummariesService } from './services/summaries.service';
 
 @Component({
   selector: 'app-summaries-page',
   standalone: true,
-  imports: [ModuleCardComponent, SideBalanceBarComponent],
+  imports: [ModuleCardComponent, SideBalanceBarComponent, BackupCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-4">
@@ -97,6 +98,8 @@ import { SummariesService } from './services/summaries.service';
           </div>
         }
       </app-module-card>
+
+      <app-backup-card />
     </div>
   `,
 })
