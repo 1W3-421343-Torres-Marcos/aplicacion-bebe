@@ -14,7 +14,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [x] | 100% |
 | F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [x] | 100% |
 | F6 | Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp | v0.6.0 | [x] | 100% |
-| F7 | Peso, Consultas, Sueño y Release Estable | v1.0.0 | [~] | 90% |
+| F7 | Peso, Consultas, Sueño y Release Estable | v1.0.0 | [x] | 100% |
 
 ---
 
@@ -88,3 +88,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | `F7.1` | Migración `V6`, dominio puro `growth-sleep`, Backup JSON `V6` y UI `/growth` de peso (gramos) y consultas | Implementar sueño persistente y notas rápidas (`F7.2`) |
 | 2026-12-16 | `F7.2` | Cronómetro de sueño `started_at`, notas rápidas ("Vitamina D" 1 toque), `LiveTimerBanner` y tarjeta Inicio | Auditar offline/UX, regresión y APK release (`F7.3`) |
 | 2026-12-16 | `F7.3` | Auditoría offline/UX sin hallazgos, regresión 12 tablas `V6`, Adaptive Icon Emma y APK release generado | Cerrar Fase F7 (`v1.0.0`) |
+| 2026-12-16 | Cierre F7 (`v1.0.0`) | Release estable v1.0.0 completo: peso, consultas, sueño persistente, notas rápidas y APK Android | Proyecto en versión estable `v1.0.0` |

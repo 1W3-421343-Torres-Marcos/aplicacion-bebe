@@ -26,8 +26,8 @@ description: "Usar al implementar los módulos complementarios post-MVP de peso,
 
 ## Criterios de aceptación
 
-- [ ] Registro de peso valida gramos positivos y calcula variación respecto al registro anterior.
-- [ ] Consultas pediátricas permiten guardar notas clínicas y fecha de próximo control.
-- [ ] Cronómetro de sueño persiste `started_at` en disco y calcula duración al finalizar o suspender.
-- [ ] Notas rápidas/medicación soportan categorías y ABM completo.
-- [ ] Todos los registros se incluyen en el flujo de backup y restore JSON.
+- [x] Registro de peso valida gramos positivos y calcula variación respecto al registro anterior.
+- [x] Consultas pediátricas permiten guardar notas clínicas y fecha de próximo control.
+- [x] Cronómetro de sueño persiste `started_at` en disco y calcula duración al finalizar o suspender.
+- [x] Notas rápidas/medicación soportan categorías y ABM completo.
+- [x] Todos los registros se incluyen en el flujo de backup y restore JSON.
