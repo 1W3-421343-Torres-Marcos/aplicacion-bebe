@@ -22,6 +22,13 @@ import {
   MaternalDiscomfort,
 } from '../../../domain/discomforts/discomforts.model';
 import {
+  PediatricVisit,
+  QuickLogCategory,
+  QuickLogRecord,
+  SleepSession,
+  WeightRecord,
+} from '../../../domain/growth-sleep/growth-sleep.model';
+import {
   BottleFeeding,
   BottleSource,
   ExtractionSide,
@@ -96,6 +103,36 @@ interface MilkConsumptionDbRow extends Record<string, unknown> {
   volume_ml: number;
 }
 
+interface WeightDbRow extends Record<string, unknown> {
+  id: string;
+  measured_at: number;
+  weight_grams: number;
+  notes: string | null;
+}
+
+interface PediatricVisitDbRow extends Record<string, unknown> {
+  id: string;
+  visited_at: number;
+  doctor_name: string | null;
+  notes: string;
+  next_visit_at: number | null;
+}
+
+interface SleepSessionDbRow extends Record<string, unknown> {
+  id: string;
+  started_at: number;
+  ended_at: number | null;
+  notes: string | null;
+}
+
+interface QuickLogDbRow extends Record<string, unknown> {
+  id: string;
+  logged_at: number;
+  category: QuickLogCategory;
+  label: string;
+  notes: string | null;
+}
+
 /** Transactional SQLite exporter and atomic restorer for full JSON backups. */
 export class BackupRepository {
   constructor(private readonly db: SqlDatabasePort) {}
@@ -114,6 +151,10 @@ export class BackupRepository {
       extractionRows,
       bottleRows,
       consumptionRows,
+      weightRows,
+      visitRows,
+      sleepRows,
+      quickLogRows,
     ] = await Promise.all([
       this.db.query<AppSettingDbRow>(
         'SELECT key, value, updated_at FROM app_settings ORDER BY key ASC',
@@ -138,6 +179,18 @@ export class BackupRepository {
       ),
       this.db.query<MilkConsumptionDbRow>(
         'SELECT id, bottle_feeding_id, extraction_id, volume_ml FROM milk_lot_consumptions ORDER BY id ASC',
+      ),
+      this.db.query<WeightDbRow>(
+        'SELECT id, measured_at, weight_grams, notes FROM weight_records ORDER BY measured_at ASC, id ASC',
+      ),
+      this.db.query<PediatricVisitDbRow>(
+        'SELECT id, visited_at, doctor_name, notes, next_visit_at FROM pediatric_visits ORDER BY visited_at ASC, id ASC',
+      ),
+      this.db.query<SleepSessionDbRow>(
+        'SELECT id, started_at, ended_at, notes FROM sleep_sessions ORDER BY started_at ASC, id ASC',
+      ),
+      this.db.query<QuickLogDbRow>(
+        'SELECT id, logged_at, category, label, notes FROM quick_logs ORDER BY logged_at ASC, id ASC',
       ),
     ]);
 
@@ -207,6 +260,36 @@ export class BackupRepository {
       volumeMl: Number(row.volume_ml),
     }));
 
+    const weightRecords: WeightRecord[] = weightRows.map((row) => ({
+      id: row.id,
+      measuredAt: Number(row.measured_at),
+      weightGrams: Number(row.weight_grams),
+      notes: row.notes,
+    }));
+
+    const pediatricVisits: PediatricVisit[] = visitRows.map((row) => ({
+      id: row.id,
+      visitedAt: Number(row.visited_at),
+      doctorName: row.doctor_name,
+      notes: row.notes,
+      nextVisitAt: row.next_visit_at === null ? null : Number(row.next_visit_at),
+    }));
+
+    const sleepSessions: SleepSession[] = sleepRows.map((row) => ({
+      id: row.id,
+      startedAt: Number(row.started_at),
+      endedAt: row.ended_at === null ? null : Number(row.ended_at),
+      notes: row.notes,
+    }));
+
+    const quickLogs: QuickLogRecord[] = quickLogRows.map((row) => ({
+      id: row.id,
+      loggedAt: Number(row.logged_at),
+      category: row.category,
+      label: row.label,
+      notes: row.notes,
+    }));
+
     return {
       app: 'emma-app',
       backupFormatVersion: CURRENT_BACKUP_FORMAT_VERSION,
@@ -221,6 +304,10 @@ export class BackupRepository {
         milkExtractions: milkExtractions.length,
         bottleFeedings: bottleFeedings.length,
         milkLotConsumptions: milkLotConsumptions.length,
+        weightRecords: weightRecords.length,
+        pediatricVisits: pediatricVisits.length,
+        sleepSessions: sleepSessions.length,
+        quickLogs: quickLogs.length,
       },
       data: {
         appSettings,
@@ -231,6 +318,10 @@ export class BackupRepository {
         milkExtractions,
         bottleFeedings,
         milkLotConsumptions,
+        weightRecords,
+        pediatricVisits,
+        sleepSessions,
+        quickLogs,
       },
     };
   }
@@ -256,6 +347,10 @@ export class BackupRepository {
       await this.db.run('DELETE FROM nursing_sessions');
       await this.db.run('DELETE FROM diaper_changes');
       await this.db.run('DELETE FROM maternal_discomforts');
+      await this.db.run('DELETE FROM weight_records');
+      await this.db.run('DELETE FROM pediatric_visits');
+      await this.db.run('DELETE FROM sleep_sessions');
+      await this.db.run('DELETE FROM quick_logs');
       await this.db.run('DELETE FROM app_settings');
 
       // Insert parent tables before child tables.
@@ -341,6 +436,40 @@ export class BackupRepository {
             consumption.bottleFeedingId,
             consumption.extractionId,
             consumption.volumeMl,
+          ],
+        );
+      }
+
+      for (const weight of data.weightRecords) {
+        await this.db.run(
+          'INSERT INTO weight_records (id, measured_at, weight_grams, notes) VALUES (?, ?, ?, ?)',
+          [weight.id, weight.measuredAt, weight.weightGrams, weight.notes],
+        );
+      }
+
+      for (const visit of data.pediatricVisits) {
+        await this.db.run(
+          'INSERT INTO pediatric_visits (id, visited_at, doctor_name, notes, next_visit_at) VALUES (?, ?, ?, ?, ?)',
+          [visit.id, visit.visitedAt, visit.doctorName, visit.notes, visit.nextVisitAt],
+        );
+      }
+
+      for (const sleep of data.sleepSessions) {
+        await this.db.run(
+          'INSERT INTO sleep_sessions (id, started_at, ended_at, notes) VALUES (?, ?, ?, ?)',
+          [sleep.id, sleep.startedAt, sleep.endedAt, sleep.notes],
+        );
+      }
+
+      for (const quickLog of data.quickLogs) {
+        await this.db.run(
+          'INSERT INTO quick_logs (id, logged_at, category, label, notes) VALUES (?, ?, ?, ?, ?)',
+          [
+            quickLog.id,
+            quickLog.loggedAt,
+            quickLog.category,
+            quickLog.label,
+            quickLog.notes,
           ],
         );
       }

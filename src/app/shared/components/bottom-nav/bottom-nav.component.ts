@@ -4,13 +4,14 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 interface NavTabItem {
   readonly path: string;
   readonly label: string;
-  readonly key: 'home' | 'log' | 'milk-bank' | 'summaries';
+  readonly key: 'home' | 'log' | 'milk-bank' | 'growth' | 'summaries';
 }
 
 const NAV_TABS: readonly NavTabItem[] = [
   { path: '/home', label: 'Inicio', key: 'home' },
   { path: '/log', label: 'Registro', key: 'log' },
   { path: '/milk-bank', label: 'Banco', key: 'milk-bank' },
+  { path: '/growth', label: 'Salud', key: 'growth' },
   { path: '/summaries', label: 'Resumen', key: 'summaries' },
 ];
 
@@ -24,7 +25,7 @@ const NAV_TABS: readonly NavTabItem[] = [
       aria-label="Navegación principal"
       class="fixed bottom-0 inset-x-0 z-30 bg-card border-t border-subtle safe-bottom"
     >
-      <div class="max-w-lg mx-auto grid grid-cols-4 px-2 py-1">
+      <div class="max-w-lg mx-auto grid grid-cols-5 px-1.5 py-1">
         @for (tab of tabs; track tab.key) {
           <a
             [routerLink]="tab.path"
@@ -48,6 +49,12 @@ const NAV_TABS: readonly NavTabItem[] = [
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M9 3h6v3l2 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3V3Z" />
                   <path d="M7 13h10" />
+                </svg>
+              }
+              @case ('growth') {
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10Z" />
+                  <path d="M9.5 12h2l1-2 1.5 4 1-2h1.5" />
                 </svg>
               }
               @case ('summaries') {

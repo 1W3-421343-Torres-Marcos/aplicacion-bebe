@@ -17,6 +17,8 @@ import { DiapersRepository } from './features/diapers/data/diapers.repository';
 import { DiapersService } from './features/diapers/services/diapers.service';
 import { DiscomfortsRepository } from './features/discomforts/data/discomforts.repository';
 import { DiscomfortsService } from './features/discomforts/services/discomforts.service';
+import { GrowthSleepRepository } from './features/growth-sleep/data/growth-sleep.repository';
+import { GrowthSleepService } from './features/growth-sleep/services/growth-sleep.service';
 import { MilkBankRepository } from './features/milk-bank/data/milk-bank.repository';
 import { MilkBankService } from './features/milk-bank/services/milk-bank.service';
 import { NursingRepository } from './features/nursing/data/nursing.repository';
@@ -54,6 +56,11 @@ export const appConfig: ApplicationConfig = {
       deps: [SQL_DATABASE_PORT, AppSettingsRepository],
     },
     {
+      provide: GrowthSleepRepository,
+      useFactory: (db: SqlDatabasePort) => new GrowthSleepRepository(db),
+      deps: [SQL_DATABASE_PORT],
+    },
+    {
       provide: BackupRepository,
       useFactory: (db: SqlDatabasePort) => new BackupRepository(db),
       deps: [SQL_DATABASE_PORT],
@@ -66,6 +73,7 @@ export const appConfig: ApplicationConfig = {
       const diapersService = inject(DiapersService);
       const discomfortsService = inject(DiscomfortsService);
       const milkBankService = inject(MilkBankService);
+      const growthSleepService = inject(GrowthSleepService);
 
       await sqlite.initialize();
       themeService.attachStorage({
@@ -83,6 +91,7 @@ export const appConfig: ApplicationConfig = {
         diapersService.initialize(),
         discomfortsService.initialize(),
         milkBankService.initialize(),
+        growthSleepService.initialize(),
       ]);
     }),
   ],

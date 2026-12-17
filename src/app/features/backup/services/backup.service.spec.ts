@@ -9,6 +9,8 @@ import { DiapersRepository } from '../../diapers/data/diapers.repository';
 import { DiapersService } from '../../diapers/services/diapers.service';
 import { DiscomfortsRepository } from '../../discomforts/data/discomforts.repository';
 import { DiscomfortsService } from '../../discomforts/services/discomforts.service';
+import { GrowthSleepRepository } from '../../growth-sleep/data/growth-sleep.repository';
+import { GrowthSleepService } from '../../growth-sleep/services/growth-sleep.service';
 import { MilkBankRepository } from '../../milk-bank/data/milk-bank.repository';
 import { MilkBankService } from '../../milk-bank/services/milk-bank.service';
 import { NursingRepository } from '../../nursing/data/nursing.repository';
@@ -16,13 +18,14 @@ import { NursingTimerService } from '../../nursing/services/nursing-timer.servic
 import { BackupRepository } from '../data/backup.repository';
 import { BackupService } from './backup.service';
 
-describe('BackupService (V5)', () => {
+describe('BackupService (V6)', () => {
   let db: SqlJsTestAdapter;
   let themeService: ThemeService;
   let nursingService: NursingTimerService;
   let diapersService: DiapersService;
   let discomfortsService: DiscomfortsService;
   let milkBankService: MilkBankService;
+  let growthSleepService: GrowthSleepService;
   let backupService: BackupService;
 
   beforeEach(async () => {
@@ -46,6 +49,7 @@ describe('BackupService (V5)', () => {
     diapersService = new DiapersService(new DiapersRepository(db), settingsRepo);
     discomfortsService = new DiscomfortsService(new DiscomfortsRepository(db));
     milkBankService = new MilkBankService(new MilkBankRepository(db, settingsRepo));
+    growthSleepService = new GrowthSleepService(new GrowthSleepRepository(db));
 
     await Promise.all([
       themeService.hydrate(),
@@ -53,6 +57,7 @@ describe('BackupService (V5)', () => {
       diapersService.initialize(),
       discomfortsService.initialize(),
       milkBankService.initialize(),
+      growthSleepService.initialize(),
     ]);
 
     backupService = new BackupService(
@@ -62,20 +67,34 @@ describe('BackupService (V5)', () => {
       diapersService,
       discomfortsService,
       milkBankService,
+      growthSleepService,
     );
   });
 
   afterEach(async () => {
     nursingService.ngOnDestroy();
+    growthSleepService.ngOnDestroy();
     await db.close();
   });
 
-  it('rehydrates theme, milk-bank inventory, and all module signals after restoring a JSON backup', async () => {
+  it('rehydrates theme, milk-bank inventory, growth-sleep, and all module signals after restoring a JSON backup', async () => {
     const now = new Date(2026, 11, 16, 12, 0).getTime();
     milkBankService.setClock(() => now);
+    growthSleepService.setClock(() => now);
 
     await themeService.setTheme('night');
     await diapersService.quickLog('both');
+    await growthSleepService.saveWeightRecord({
+      measuredAt: now - 3_600_000,
+      weightGrams: 3340,
+      notes: 'Control',
+    });
+    await growthSleepService.savePediatricVisit({
+      visitedAt: now - 1_800_000,
+      doctorName: 'Dra. Gómez',
+      notes: 'Todo ok',
+      nextVisitAt: now + 7 * 86_400_000,
+    });
     await milkBankService.saveExtraction({
       startedAt: now - 3_600_000,
       endedAt: null,
@@ -100,7 +119,10 @@ describe('BackupService (V5)', () => {
     await diapersService.removeChange(diapersService.changes()[0].id);
     await milkBankService.removeBottleFeeding(milkBankService.bottleFeedings()[0].id);
     await milkBankService.removeExtraction(milkBankService.extractions()[0].id);
+    await growthSleepService.removeWeightRecord(growthSleepService.weightRecords()[0].id);
+    await growthSleepService.removePediatricVisit(growthSleepService.pediatricVisits()[0].id);
     expect(milkBankService.inventorySummary().totalAvailableMl).toBe(0);
+    expect(growthSleepService.weightRecords()).toHaveLength(0);
 
     const preview = backupService.previewBackup(json);
     expect(preview.valid).toBe(true);
@@ -109,5 +131,7 @@ describe('BackupService (V5)', () => {
     expect(themeService.theme()).toBe('night');
     expect(diapersService.changes()).toHaveLength(1);
     expect(milkBankService.inventorySummary().totalAvailableMl).toBe(50);
+    expect(growthSleepService.weightSummary().latest?.record.weightGrams).toBe(3340);
+    expect(growthSleepService.pediatricSummary().lastVisit?.doctorName).toBe('Dra. Gómez');
   });
 });

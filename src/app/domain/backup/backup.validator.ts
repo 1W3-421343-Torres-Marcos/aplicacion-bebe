@@ -7,13 +7,28 @@ import {
   DiaperType,
   StoolColor,
 } from '../diapers/diapers.model';
-import { validateDiscomfortInput } from '../discomforts/discomforts.calculator';
+import {
+  validateDiscomfortInput,
+} from '../discomforts/discomforts.calculator';
 import {
   AffectedSide,
   DiscomfortSeverity,
   DiscomfortSymptomType,
   MaternalDiscomfort,
 } from '../discomforts/discomforts.model';
+import {
+  validatePediatricVisitInput,
+  validateQuickLogInput,
+  validateSleepSessionInput,
+  validateWeightRecordInput,
+} from '../growth-sleep/growth-sleep.calculator';
+import {
+  PediatricVisit,
+  QuickLogCategory,
+  QuickLogRecord,
+  SleepSession,
+  WeightRecord,
+} from '../growth-sleep/growth-sleep.model';
 import {
   validateBottleFeedingInput,
   validateMilkExtractionInput,
@@ -128,6 +143,10 @@ export function parseAndValidateBackupJson(
   const rawExtractions = resolveTableArray(dataRaw, 'milkExtractions', 5, schemaVersion);
   const rawBottles = resolveTableArray(dataRaw, 'bottleFeedings', 5, schemaVersion);
   const rawConsumptions = resolveTableArray(dataRaw, 'milkLotConsumptions', 5, schemaVersion);
+  const rawWeights = resolveTableArray(dataRaw, 'weightRecords', 6, schemaVersion);
+  const rawVisits = resolveTableArray(dataRaw, 'pediatricVisits', 6, schemaVersion);
+  const rawSleeps = resolveTableArray(dataRaw, 'sleepSessions', 6, schemaVersion);
+  const rawQuickLogs = resolveTableArray(dataRaw, 'quickLogs', 6, schemaVersion);
 
   if (
     !rawSettings ||
@@ -137,7 +156,11 @@ export function parseAndValidateBackupJson(
     !rawDiscomforts ||
     !rawExtractions ||
     !rawBottles ||
-    !rawConsumptions
+    !rawConsumptions ||
+    !rawWeights ||
+    !rawVisits ||
+    !rawSleeps ||
+    !rawQuickLogs
   ) {
     return fail('Una o más tablas del respaldo faltan o no son arreglos válidos.');
   }
@@ -151,6 +174,10 @@ export function parseAndValidateBackupJson(
     milkExtractions: rawExtractions.length,
     bottleFeedings: rawBottles.length,
     milkLotConsumptions: rawConsumptions.length,
+    weightRecords: rawWeights.length,
+    pediatricVisits: rawVisits.length,
+    sleepSessions: rawSleeps.length,
+    quickLogs: rawQuickLogs.length,
   };
 
   for (const key of Object.keys(expectedCounts) as (keyof BackupCounts)[]) {
@@ -489,6 +516,163 @@ export function parseAndValidateBackupJson(
     });
   }
 
+  const weightRecords: WeightRecord[] = [];
+  const weightIds = new Set<string>();
+  for (const item of rawWeights) {
+    if (!isRecord(item)) {
+      return fail('Registro inválido en weightRecords.');
+    }
+    const id = item['id'];
+    const measuredAt = item['measuredAt'];
+    const weightGrams = item['weightGrams'];
+    const notes = item['notes'];
+
+    if (
+      !isNonEmptyString(id) ||
+      typeof measuredAt !== 'number' ||
+      typeof weightGrams !== 'number' ||
+      !isNullableString(notes)
+    ) {
+      return fail('Registro de peso con tipos inválidos.');
+    }
+    if (weightIds.has(id)) {
+      return fail(`ID duplicado en weightRecords: ${id}.`);
+    }
+
+    const validation = validateWeightRecordInput({
+      measuredAt,
+      weightGrams,
+      notes,
+    });
+    if (!validation.valid) {
+      return fail(`Peso inválido (${id}): ${validation.error}`);
+    }
+
+    weightIds.add(id);
+    weightRecords.push({ id, ...validation.normalized });
+  }
+
+  const pediatricVisits: PediatricVisit[] = [];
+  const visitIds = new Set<string>();
+  for (const item of rawVisits) {
+    if (!isRecord(item)) {
+      return fail('Registro inválido en pediatricVisits.');
+    }
+    const id = item['id'];
+    const visitedAt = item['visitedAt'];
+    const doctorName = item['doctorName'];
+    const notes = item['notes'];
+    const nextVisitAt = item['nextVisitAt'];
+
+    if (
+      !isNonEmptyString(id) ||
+      typeof visitedAt !== 'number' ||
+      !isNullableString(doctorName) ||
+      typeof notes !== 'string' ||
+      (nextVisitAt !== null && typeof nextVisitAt !== 'number')
+    ) {
+      return fail('Consulta pediátrica con tipos inválidos.');
+    }
+    if (visitIds.has(id)) {
+      return fail(`ID duplicado en pediatricVisits: ${id}.`);
+    }
+
+    const validation = validatePediatricVisitInput({
+      visitedAt,
+      doctorName,
+      notes,
+      nextVisitAt,
+    });
+    if (!validation.valid) {
+      return fail(`Consulta inválida (${id}): ${validation.error}`);
+    }
+
+    visitIds.add(id);
+    pediatricVisits.push({ id, ...validation.normalized });
+  }
+
+  const sleepSessions: SleepSession[] = [];
+  const sleepIds = new Set<string>();
+  let openSleepCount = 0;
+  for (const item of rawSleeps) {
+    if (!isRecord(item)) {
+      return fail('Registro inválido en sleepSessions.');
+    }
+    const id = item['id'];
+    const startedAt = item['startedAt'];
+    const endedAt = item['endedAt'];
+    const notes = item['notes'];
+
+    if (
+      !isNonEmptyString(id) ||
+      typeof startedAt !== 'number' ||
+      (endedAt !== null && typeof endedAt !== 'number') ||
+      !isNullableString(notes)
+    ) {
+      return fail('Sesión de sueño con tipos inválidos.');
+    }
+    if (sleepIds.has(id)) {
+      return fail(`ID duplicado en sleepSessions: ${id}.`);
+    }
+    if (endedAt === null) {
+      openSleepCount += 1;
+      if (openSleepCount > 1) {
+        return fail('El respaldo contiene más de una sesión de sueño activa.');
+      }
+    }
+
+    const validation = validateSleepSessionInput({
+      startedAt,
+      endedAt,
+      notes,
+    });
+    if (!validation.valid) {
+      return fail(`Sueño inválido (${id}): ${validation.error}`);
+    }
+
+    sleepIds.add(id);
+    sleepSessions.push({ id, ...validation.normalized });
+  }
+
+  const quickLogs: QuickLogRecord[] = [];
+  const quickLogIds = new Set<string>();
+  for (const item of rawQuickLogs) {
+    if (!isRecord(item)) {
+      return fail('Registro inválido en quickLogs.');
+    }
+    const id = item['id'];
+    const loggedAt = item['loggedAt'];
+    const category = item['category'];
+    const label = item['label'];
+    const notes = item['notes'];
+
+    if (
+      !isNonEmptyString(id) ||
+      typeof loggedAt !== 'number' ||
+      typeof category !== 'string' ||
+      typeof label !== 'string' ||
+      !isNullableString(notes)
+    ) {
+      return fail('Nota rápida con tipos inválidos.');
+    }
+    if (quickLogIds.has(id)) {
+      return fail(`ID duplicado en quickLogs: ${id}.`);
+    }
+
+    const validation = validateQuickLogInput({
+      loggedAt,
+      category: category as QuickLogCategory,
+      label,
+      notes,
+    });
+    if (!validation.valid) {
+      return fail(`Nota rápida inválida (${id}): ${validation.error}`);
+    }
+
+    quickLogIds.add(id);
+    quickLogs.push({ id, ...validation.normalized });
+  }
+
   return {
     valid: true,
     envelope: {
@@ -506,6 +690,10 @@ export function parseAndValidateBackupJson(
         milkExtractions,
         bottleFeedings,
         milkLotConsumptions,
+        weightRecords,
+        pediatricVisits,
+        sleepSessions,
+        quickLogs,
       },
     },
   };

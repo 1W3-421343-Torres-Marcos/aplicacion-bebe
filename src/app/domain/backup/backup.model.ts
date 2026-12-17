@@ -3,6 +3,12 @@ import { NursingSegment } from '../breastfeeding/breastfeeding.model';
 import { DiaperChange } from '../diapers/diapers.model';
 import { MaternalDiscomfort } from '../discomforts/discomforts.model';
 import {
+  PediatricVisit,
+  QuickLogRecord,
+  SleepSession,
+  WeightRecord,
+} from '../growth-sleep/growth-sleep.model';
+import {
   BottleFeeding,
   MilkExtraction,
   MilkLotConsumption,
@@ -32,6 +38,10 @@ export interface EmmaBackupData {
   readonly milkExtractions: readonly MilkExtraction[];
   readonly bottleFeedings: readonly BottleFeeding[];
   readonly milkLotConsumptions: readonly MilkLotConsumption[];
+  readonly weightRecords: readonly WeightRecord[];
+  readonly pediatricVisits: readonly PediatricVisit[];
+  readonly sleepSessions: readonly SleepSession[];
+  readonly quickLogs: readonly QuickLogRecord[];
 }
 
 export interface BackupCounts {
@@ -43,6 +53,10 @@ export interface BackupCounts {
   readonly milkExtractions: number;
   readonly bottleFeedings: number;
   readonly milkLotConsumptions: number;
+  readonly weightRecords: number;
+  readonly pediatricVisits: number;
+  readonly sleepSessions: number;
+  readonly quickLogs: number;
 }
 
 export interface EmmaBackupEnvelope {

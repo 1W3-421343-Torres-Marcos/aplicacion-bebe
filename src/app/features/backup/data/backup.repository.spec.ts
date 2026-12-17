@@ -7,11 +7,12 @@ import { SqlJsTestAdapter } from '../../../core/database/sqljs-test.adapter';
 import { serializeBackupEnvelope } from '../../../domain/backup/backup.validator';
 import { DiapersRepository } from '../../diapers/data/diapers.repository';
 import { DiscomfortsRepository } from '../../discomforts/data/discomforts.repository';
+import { GrowthSleepRepository } from '../../growth-sleep/data/growth-sleep.repository';
 import { MilkBankRepository } from '../../milk-bank/data/milk-bank.repository';
 import { NursingRepository } from '../../nursing/data/nursing.repository';
 import { BackupRepository } from './backup.repository';
 
-describe('BackupRepository (V5 SQLite round-trip & atomic rollback)', () => {
+describe('BackupRepository (V6 SQLite round-trip & atomic rollback)', () => {
   let db: SqlJsTestAdapter;
   let backupRepo: BackupRepository;
   let settingsRepo: AppSettingsRepository;
@@ -19,6 +20,7 @@ describe('BackupRepository (V5 SQLite round-trip & atomic rollback)', () => {
   let diapersRepo: DiapersRepository;
   let discomfortsRepo: DiscomfortsRepository;
   let milkBankRepo: MilkBankRepository;
+  let growthSleepRepo: GrowthSleepRepository;
 
   beforeEach(async () => {
     db = new SqlJsTestAdapter();
@@ -31,13 +33,14 @@ describe('BackupRepository (V5 SQLite round-trip & atomic rollback)', () => {
     diapersRepo = new DiapersRepository(db);
     discomfortsRepo = new DiscomfortsRepository(db);
     milkBankRepo = new MilkBankRepository(db, settingsRepo);
+    growthSleepRepo = new GrowthSleepRepository(db);
   });
 
   afterEach(async () => {
     await db.close();
   });
 
-  it('exports all V5 raw tables and restores an exact replica into a clean database', async () => {
+  it('exports all V6 raw tables and restores an exact replica into a clean database', async () => {
     const t0 = 1_700_000_000_000;
     await settingsRepo.set('theme', 'night', t0);
     await nursingRepo.saveManualSession({
@@ -81,11 +84,35 @@ describe('BackupRepository (V5 SQLite round-trip & atomic rollback)', () => {
       undefined,
       t0 + 400_000,
     );
+    await growthSleepRepo.saveWeightRecord({
+      measuredAt: t0 + 150_000,
+      weightGrams: 3280,
+      notes: 'Control neonatal',
+    });
+    await growthSleepRepo.savePediatricVisit({
+      visitedAt: t0 + 250_000,
+      doctorName: 'Dra. Gómez',
+      notes: 'Reflejos normales',
+      nextVisitAt: t0 + 604_800_000,
+    });
+    await growthSleepRepo.startLiveSleep(t0 + 350_000, 'Siesta');
+    await growthSleepRepo.stopLiveSleep(t0 + 3_950_000);
+    await growthSleepRepo.saveQuickLog({
+      loggedAt: t0 + 450_000,
+      category: 'vitamin',
+      label: 'Vitamina D',
+      notes: '2 gotas',
+    });
 
     const exported = await backupRepo.exportDatabase(t0 + 500_000);
+    expect(exported.schemaVersion).toBe(6);
     expect(exported.counts.milkExtractions).toBe(1);
     expect(exported.counts.bottleFeedings).toBe(1);
     expect(exported.counts.milkLotConsumptions).toBe(1);
+    expect(exported.counts.weightRecords).toBe(1);
+    expect(exported.counts.pediatricVisits).toBe(1);
+    expect(exported.counts.sleepSessions).toBe(1);
+    expect(exported.counts.quickLogs).toBe(1);
 
     const json = serializeBackupEnvelope(exported);
 

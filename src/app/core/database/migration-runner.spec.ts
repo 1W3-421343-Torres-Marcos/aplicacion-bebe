@@ -35,13 +35,13 @@ describe('MigrationRunner', () => {
     await db.close();
   });
 
-  it('applies V1 through V5 on a clean database and records them in schema_migrations', async () => {
+  it('applies V1 through V6 on a clean database and records them in schema_migrations', async () => {
     const applied = await runner.run(db, ALL_MIGRATIONS, () => 1700000000000);
 
-    expect(applied).toEqual([1, 2, 3, 4, 5]);
+    expect(applied).toEqual([1, 2, 3, 4, 5, 6]);
 
     const tables = await db.query<TableNameRow>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('app_settings', 'nursing_sessions', 'nursing_segments', 'diaper_changes', 'maternal_discomforts', 'milk_extractions', 'bottle_feedings', 'milk_lot_consumptions') ORDER BY name ASC",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('app_settings', 'nursing_sessions', 'nursing_segments', 'diaper_changes', 'maternal_discomforts', 'milk_extractions', 'bottle_feedings', 'milk_lot_consumptions', 'weight_records', 'pediatric_visits', 'sleep_sessions', 'quick_logs') ORDER BY name ASC",
     );
     expect(tables.map((row) => row.name)).toEqual([
       'app_settings',
@@ -52,25 +52,29 @@ describe('MigrationRunner', () => {
       'milk_lot_consumptions',
       'nursing_segments',
       'nursing_sessions',
+      'pediatric_visits',
+      'quick_logs',
+      'sleep_sessions',
+      'weight_records',
     ]);
 
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it('is idempotent when run multiple times', async () => {
     const first = await runner.run(db, ALL_MIGRATIONS, () => 1000);
     const second = await runner.run(db, ALL_MIGRATIONS, () => 2000);
 
-    expect(first).toEqual([1, 2, 3, 4, 5]);
+    expect(first).toEqual([1, 2, 3, 4, 5, 6]);
     expect(second).toEqual([]);
 
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it('rolls back partial DDL statements when a migration fails', async () => {
@@ -95,10 +99,10 @@ describe('MigrationRunner', () => {
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it('enforces foreign keys, V2 cascade, V3/V4 CHECKs, and V5 FIFO constraints', async () => {
+  it('enforces foreign keys, V2 cascade, V3/V4/V6 CHECKs, and V5 FIFO constraints', async () => {
     const pragma = await db.query<PragmaRow>('PRAGMA foreign_keys');
     expect(pragma[0]?.foreign_keys).toBe(1);
 
@@ -171,12 +175,27 @@ describe('MigrationRunner', () => {
       'SELECT COUNT(*) AS total FROM milk_lot_consumptions',
     );
     expect(Number(remainingCons[0]?.total)).toBe(0);
+
+    // V6: weight_grams > 0 and quick_logs.category CHECKs.
+    await expect(
+      db.run(
+        'INSERT INTO weight_records (id, measured_at, weight_grams, notes) VALUES (?, ?, ?, ?)',
+        ['w-zero', 1000, 0, null],
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      db.run(
+        'INSERT INTO quick_logs (id, logged_at, category, label, notes) VALUES (?, ?, ?, ?, ?)',
+        ['q-bad', 1000, 'other', 'Test', null],
+      ),
+    ).rejects.toThrow();
   });
 
   it('rejects duplicate or out-of-order migration versions', async () => {
     const invalidMigrations: SqlMigration[] = [
       ...ALL_MIGRATIONS,
-      { version: 5, name: 'duplicate', statements: [] },
+      { version: 6, name: 'duplicate', statements: [] },
     ];
 
     await expect(runner.run(db, invalidMigrations)).rejects.toThrow(/strictly increasing/i);
