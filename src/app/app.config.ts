@@ -17,6 +17,8 @@ import { DiapersRepository } from './features/diapers/data/diapers.repository';
 import { DiapersService } from './features/diapers/services/diapers.service';
 import { DiscomfortsRepository } from './features/discomforts/data/discomforts.repository';
 import { DiscomfortsService } from './features/discomforts/services/discomforts.service';
+import { MilkBankRepository } from './features/milk-bank/data/milk-bank.repository';
+import { MilkBankService } from './features/milk-bank/services/milk-bank.service';
 import { NursingRepository } from './features/nursing/data/nursing.repository';
 import { NursingTimerService } from './features/nursing/services/nursing-timer.service';
 
@@ -46,6 +48,12 @@ export const appConfig: ApplicationConfig = {
       deps: [SQL_DATABASE_PORT],
     },
     {
+      provide: MilkBankRepository,
+      useFactory: (db: SqlDatabasePort, settingsRepo: AppSettingsRepository) =>
+        new MilkBankRepository(db, settingsRepo),
+      deps: [SQL_DATABASE_PORT, AppSettingsRepository],
+    },
+    {
       provide: BackupRepository,
       useFactory: (db: SqlDatabasePort) => new BackupRepository(db),
       deps: [SQL_DATABASE_PORT],
@@ -57,6 +65,7 @@ export const appConfig: ApplicationConfig = {
       const nursingTimer = inject(NursingTimerService);
       const diapersService = inject(DiapersService);
       const discomfortsService = inject(DiscomfortsService);
+      const milkBankService = inject(MilkBankService);
 
       await sqlite.initialize();
       themeService.attachStorage({
@@ -73,6 +82,7 @@ export const appConfig: ApplicationConfig = {
         nursingTimer.initialize(),
         diapersService.initialize(),
         discomfortsService.initialize(),
+        milkBankService.initialize(),
       ]);
     }),
   ],

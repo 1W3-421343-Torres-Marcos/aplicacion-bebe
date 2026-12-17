@@ -438,25 +438,3 @@ export class LogPageComponent {
     }
   }
 }
-
-@Component({
-  selector: 'app-milk-bank-page',
-  standalone: true,
-  imports: [ModuleCardComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="space-y-4">
-      <h1 class="font-heading text-2xl font-bold text-primary">Banco de leche</h1>
-      <app-module-card
-        title="Sacaleches, stock FIFO y mamadera"
-        subtitle="Módulo planificado para F5"
-        accent="milk"
-      >
-        <p class="text-sm text-muted">
-          Control de extracciones, vencimientos orientativos y consumo en orden FIFO.
-        </p>
-      </app-module-card>
-    </div>
-  `,
-})
-export class MilkBankPageComponent {}

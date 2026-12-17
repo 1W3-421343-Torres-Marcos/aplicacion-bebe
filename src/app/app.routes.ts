@@ -1,9 +1,7 @@
 import { Routes } from '@angular/router';
 import { HomePageComponent } from './features/home/home-page.component';
-import {
-  LogPageComponent,
-  MilkBankPageComponent,
-} from './features/shell/shell-pages';
+import { MilkBankPageComponent } from './features/milk-bank/milk-bank-page.component';
+import { LogPageComponent } from './features/shell/shell-pages';
 import { SummariesPageComponent } from './features/summaries/summaries-page.component';
 
 export const routes: Routes = [
