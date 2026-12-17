@@ -29,9 +29,9 @@ description: "Usar al trabajar en extracciones con sacaleches, inventario FIFO d
 
 ## Criterios de aceptación
 
-- [ ] Alta de extracción soporta lado (`left`/`right`/`both`), volumen en ml, duración opcional y destino.
-- [ ] Cálculo de vencimientos FIFO contempla ambiente, heladera, freezer y límite de 24 h tras descongelar.
-- [ ] Toma en mamadera con leche materna descuenta lotes en estricto orden FIFO (o alerta si no alcanza stock).
-- [ ] Toma en mamadera con fórmula no descuenta stock del banco de leche.
-- [ ] Editar o eliminar una mamadera restituye/recalcula lotes sin inconsistencias.
-- [ ] Tests unitarios validan FIFO multi-lote, vencimientos, descongelado y restitución.
+- [x] Alta de extracción soporta lado (`left`/`right`/`both`), volumen en ml, duración opcional y destino.
+- [x] Cálculo de vencimientos FIFO contempla ambiente, heladera, freezer y límite de 24 h tras descongelar.
+- [x] Toma en mamadera con leche materna descuenta lotes en estricto orden FIFO (o alerta si no alcanza stock).
+- [x] Toma en mamadera con fórmula no descuenta stock del banco de leche.
+- [x] Editar o eliminar una mamadera restituye/recalcula lotes sin inconsistencias.
+- [x] Tests unitarios validan FIFO multi-lote, vencimientos, descongelado y restitución.

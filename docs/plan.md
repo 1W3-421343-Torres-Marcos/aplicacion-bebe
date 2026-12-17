@@ -12,7 +12,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [x] | 100% |
 | F3 | Pañales y Molestias Maternas | v0.3.0 | [x] | 100% |
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [x] | 100% |
-| F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [~] | 100% |
+| F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [x] | 100% |
 | F6 | Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp | v0.6.0 | [ ] | 0% |
 | F7 | Peso, Consultas, Sueño y Release Estable | v1.0.0 | [ ] | 0% |
 
@@ -81,3 +81,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | `F5.1` | Migración `V5` (`milk_extractions`, `bottle_feedings`, `milk_lot_consumptions`) y dominio puro FIFO + vencimientos | Implementar repositorios y UI de extracción e inventario (`F5.2`) |
 | 2026-12-16 | `F5.2` | `MilkBankRepository`, `MilkBankService` y UI `/milk-bank` de extracciones, inventario FIFO y vencimientos | Implementar mamaderas FIFO e integrar `V5` en Backup JSON (`F5.3`) |
 | 2026-12-16 | `F5.3` | Mamaderas FIFO/fórmula con restitución transaccional, tarjeta en Inicio y backup `V5` completados | Cerrar Fase F5 (`v0.5.0`) |
+| 2026-12-16 | Cierre F5 (`v0.5.0`) | Sacaleches, banco de leche FIFO con vencimientos configurables y mamaderas integradas al backup cerrados | Planificar Fase F6 (`/plan F6`) |
