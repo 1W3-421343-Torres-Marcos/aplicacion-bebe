@@ -14,7 +14,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [x] | 100% |
 | F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [x] | 100% |
 | F6 | Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp | v0.6.0 | [x] | 100% |
-| F7 | Peso, Consultas, Sueño y Release Estable | v1.0.0 | [~] | 66% |
+| F7 | Peso, Consultas, Sueño y Release Estable | v1.0.0 | [~] | 90% |
 
 ---
 
@@ -55,7 +55,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 
 - [x] **F7.1** — Implementar migración, dominio y UI de peso en gramos y consultas pediátricas integrados al backup JSON (`growth-sleep`, `backup-restore`, `sqlite-persistence`, `src/app/features/growth-sleep/`). *Hecho*: registros de peso/consultas operativos e incluidos en backup/restore.
 - [x] **F7.2** — Implementar registro de sueño con cronómetro persistente (`started_at`) y notas rápidas/medicación (`growth-sleep`, `src/app/domain/growth-sleep/`, `src/app/features/growth-sleep/`). *Hecho*: cronómetro de sueño sobrevive suspensión y notas rápidas persisten.
-- [ ] **F7.3** — Realizar auditoría offline/UX, suite completa de regresión y build APK Android de release (`docs/design.md`, `android/`). *Hecho*: 100% de tests verdes, backup completo validado y APK `v1.0.0` generada.
+- [x] **F7.3** — Realizar auditoría offline/UX, suite completa de regresión y build APK Android de release (`docs/design.md`, `android/`). *Hecho*: 100% de tests verdes, backup completo validado y APK `v1.0.0` generada.
 
 ---
 
@@ -87,3 +87,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | Cierre F6 (`v0.6.0`) | Resúmenes 7/30 días con gráficos SVG Día/Noche, métricas de leche y exportación WhatsApp cerrados | Planificar Fase F7 (`/plan F7`) |
 | 2026-12-16 | `F7.1` | Migración `V6`, dominio puro `growth-sleep`, Backup JSON `V6` y UI `/growth` de peso (gramos) y consultas | Implementar sueño persistente y notas rápidas (`F7.2`) |
 | 2026-12-16 | `F7.2` | Cronómetro de sueño `started_at`, notas rápidas ("Vitamina D" 1 toque), `LiveTimerBanner` y tarjeta Inicio | Auditar offline/UX, regresión y APK release (`F7.3`) |
+| 2026-12-16 | `F7.3` | Auditoría offline/UX sin hallazgos, regresión 12 tablas `V6`, Adaptive Icon Emma y APK release generado | Cerrar Fase F7 (`v1.0.0`) |
