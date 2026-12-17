@@ -8,6 +8,7 @@ import {
   DiscomfortGroupSummary,
   MaternalDiscomfort,
 } from '../discomforts/discomforts.model';
+import { BottleFeeding, MilkExtraction } from '../milk-bank/milk-bank.model';
 
 export type SummaryPeriod = 'today' | '7d' | '30d';
 
@@ -28,9 +29,28 @@ export interface SummaryPeriodTotals {
   readonly nursingMinutes: number;
   readonly diapers: DiaperCountsSummary;
   readonly discomfortsCount: number;
+  readonly extractionsCount: number;
   readonly extractedMilkMl: number;
+  readonly bottleFeedingsCount: number;
   readonly bottleExpressedMilkMl: number;
   readonly bottleFormulaMl: number;
+  readonly bottleTotalMl: number;
+}
+
+export interface DailyTrendPoint {
+  readonly dateKey: string;
+  readonly shortLabel: string;
+  readonly dayStartMs: number;
+  readonly dayEndMs: number;
+  readonly nursingSessionsCount: number;
+  readonly nursingMinutes: number;
+  readonly extractedMilkMl: number;
+  readonly bottleTotalMl: number;
+  readonly bottleExpressedMilkMl: number;
+  readonly bottleFormulaMl: number;
+  readonly diapersTotal: number;
+  readonly diapersWetCount: number;
+  readonly diapersDirtyCount: number;
 }
 
 export interface PeriodSummaryInput {
@@ -39,6 +59,8 @@ export interface PeriodSummaryInput {
   readonly nursingSessions: readonly NursingSession[];
   readonly diaperChanges: readonly DiaperChange[];
   readonly maternalDiscomforts: readonly MaternalDiscomfort[];
+  readonly milkExtractions?: readonly MilkExtraction[];
+  readonly bottleFeedings?: readonly BottleFeeding[];
 }
 
 export interface PeriodSummarySnapshot {
@@ -48,4 +70,5 @@ export interface PeriodSummarySnapshot {
   readonly totals: SummaryPeriodTotals;
   readonly sideBalance: SideBalanceSummary;
   readonly groupedDiscomforts: readonly DiscomfortGroupSummary[];
+  readonly dailyTrend: readonly DailyTrendPoint[];
 }

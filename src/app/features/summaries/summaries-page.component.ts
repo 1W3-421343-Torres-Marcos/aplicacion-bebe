@@ -10,23 +10,63 @@ import {
   formatSeverityEs,
   formatSymptomTypeEs,
 } from '../../domain/discomforts/discomforts.formatter';
+import { SummaryPeriod } from '../../domain/summaries/summary.model';
 import { ModuleCardComponent } from '../../shared/components/module-card/module-card.component';
 import { SideBalanceBarComponent } from '../../shared/components/side-balance-bar/side-balance-bar.component';
 import { BackupCardComponent } from '../backup/components/backup-card.component';
+import { DailyTrendChartComponent } from './components/daily-trend-chart.component';
 import { SummariesService } from './services/summaries.service';
+
+interface PeriodTabOption {
+  readonly value: SummaryPeriod;
+  readonly label: string;
+}
+
+const PERIOD_OPTIONS: readonly PeriodTabOption[] = [
+  { value: 'today', label: 'Hoy' },
+  { value: '7d', label: '7 días' },
+  { value: '30d', label: '30 días' },
+];
 
 @Component({
   selector: 'app-summaries-page',
   standalone: true,
-  imports: [ModuleCardComponent, SideBalanceBarComponent, BackupCardComponent],
+  imports: [
+    ModuleCardComponent,
+    SideBalanceBarComponent,
+    DailyTrendChartComponent,
+    BackupCardComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-4">
       <div class="flex items-center justify-between gap-3">
-        <h1 class="font-heading text-2xl font-bold text-primary">Resumen de hoy</h1>
+        <h1 class="font-heading text-2xl font-bold text-primary">{{ pageTitle() }}</h1>
         <span class="px-3 py-1 rounded-xl bg-card border border-subtle text-xs font-semibold text-muted">
           En vivo
         </span>
+      </div>
+
+      <div
+        class="grid grid-cols-3 gap-2"
+        role="group"
+        aria-label="Período del resumen"
+      >
+        @for (opt of periodOptions; track opt.value) {
+          <button
+            type="button"
+            (click)="selectPeriod(opt.value)"
+            [attr.aria-pressed]="selectedPeriod() === opt.value"
+            class="min-h-[48px] px-3 rounded-2xl border text-sm font-semibold transition-colors"
+            [class]="
+              selectedPeriod() === opt.value
+                ? 'bg-card border-2 border-nursing text-primary shadow-card'
+                : 'bg-card border border-subtle text-muted hover:text-primary'
+            "
+          >
+            {{ opt.label }}
+          </button>
+        }
       </div>
 
       <app-module-card
@@ -58,7 +98,7 @@ import { SummariesService } from './services/summaries.service';
           </p>
         </app-module-card>
 
-        <app-module-card title="Pañales hoy" accent="diapers">
+        <app-module-card [title]="diaperCardTitle()" accent="diapers">
           <p class="font-heading text-2xl font-bold text-primary tabular-nums">
             {{ summary().totals.diapers.total }}
           </p>
@@ -71,23 +111,54 @@ import { SummariesService } from './services/summaries.service';
             </p>
           }
         </app-module-card>
+
+        <app-module-card title="Sacaleches" accent="milk">
+          <p class="font-heading text-2xl font-bold text-primary tabular-nums">
+            {{ summary().totals.extractedMilkMl }} ml
+          </p>
+          <p class="text-xs text-muted mt-0.5 tabular-nums">
+            {{ summary().totals.extractionsCount }} extracción(es)
+          </p>
+        </app-module-card>
+
+        <app-module-card title="Mamadera" accent="milk">
+          <p class="font-heading text-2xl font-bold text-primary tabular-nums">
+            {{ summary().totals.bottleTotalMl }} ml
+          </p>
+          <p class="text-xs text-muted mt-0.5 tabular-nums">
+            Materna: {{ summary().totals.bottleExpressedMilkMl }} · Fórm.: {{ summary().totals.bottleFormulaMl }}
+          </p>
+        </app-module-card>
       </div>
 
       <app-module-card
         title="Balance Izquierdo vs. Derecho"
-        subtitle="Proporción de tiempo al pecho durante hoy"
+        [subtitle]="balanceSubtitle()"
         accent="nursing"
       >
         <app-side-balance-bar [balance]="summary().sideBalance" />
       </app-module-card>
 
+      @if (selectedPeriod() !== 'today') {
+        <app-module-card
+          title="Tendencia diaria"
+          [subtitle]="trendSubtitle()"
+          accent="milk"
+        >
+          <app-daily-trend-chart
+            [dailyTrend]="summary().dailyTrend"
+            [period]="selectedPeriod()"
+          />
+        </app-module-card>
+      }
+
       <app-module-card
-        title="Molestias maternas hoy"
+        [title]="discomfortTitle()"
         [subtitle]="discomfortSubtitle()"
         accent="discomfort"
       >
         @if (discomfortChips().length === 0) {
-          <p class="text-sm text-muted">Sin molestias registradas hoy.</p>
+          <p class="text-sm text-muted">{{ discomfortEmptyText() }}</p>
         } @else {
           <div class="flex flex-wrap gap-2">
             @for (chip of discomfortChips(); track chip.label) {
@@ -105,7 +176,25 @@ import { SummariesService } from './services/summaries.service';
 })
 export class SummariesPageComponent {
   private readonly summariesService = inject(SummariesService);
-  protected readonly summary = this.summariesService.todaySummary;
+
+  protected readonly periodOptions = PERIOD_OPTIONS;
+  protected readonly selectedPeriod = this.summariesService.selectedPeriod;
+  protected readonly summary = this.summariesService.activeSummary;
+
+  protected readonly pageTitle = computed(() => {
+    switch (this.selectedPeriod()) {
+      case 'today':
+        return 'Resumen de hoy';
+      case '7d':
+        return 'Resumen últimos 7 días';
+      case '30d':
+        return 'Resumen últimos 30 días';
+    }
+  });
+
+  protected readonly diaperCardTitle = computed(() =>
+    this.selectedPeriod() === 'today' ? 'Pañales hoy' : 'Pañales',
+  );
 
   protected readonly nursingStatusTitle = computed(() => {
     const status = this.summary().currentStatus.nursing;
@@ -141,9 +230,38 @@ export class SummariesPageComponent {
     formatDurationShortEs(this.summary().totals.nursingTotalMs),
   );
 
+  protected readonly balanceSubtitle = computed(() => {
+    switch (this.selectedPeriod()) {
+      case 'today':
+        return 'Proporción de tiempo al pecho durante hoy';
+      case '7d':
+        return 'Proporción de tiempo al pecho en los últimos 7 días';
+      case '30d':
+        return 'Proporción de tiempo al pecho en los últimos 30 días';
+    }
+  });
+
+  protected readonly trendSubtitle = computed(() =>
+    this.selectedPeriod() === '7d'
+      ? 'Evolución día a día en los últimos 7 días'
+      : 'Evolución día a día en los últimos 30 días',
+  );
+
+  protected readonly discomfortTitle = computed(() =>
+    this.selectedPeriod() === 'today'
+      ? 'Molestias maternas hoy'
+      : 'Molestias maternas',
+  );
+
+  protected readonly discomfortEmptyText = computed(() =>
+    this.selectedPeriod() === 'today'
+      ? 'Sin molestias registradas hoy.'
+      : 'Sin molestias registradas en este período.',
+  );
+
   protected readonly discomfortSubtitle = computed(() => {
     const count = this.summary().totals.discomfortsCount;
-    return count === 0 ? 'Resumen del día' : `${count} registro(s) agrupados hoy`;
+    return count === 0 ? 'Sin registros en el período' : `${count} registro(s) agrupados`;
   });
 
   protected readonly discomfortChips = computed(() =>
@@ -153,4 +271,8 @@ export class SummariesPageComponent {
       severity: formatSeverityEs(item.maxSeverity),
     })),
   );
+
+  protected selectPeriod(period: SummaryPeriod): void {
+    this.summariesService.selectPeriod(period);
+  }
 }

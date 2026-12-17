@@ -7,17 +7,21 @@ import { DiapersRepository } from '../../diapers/data/diapers.repository';
 import { DiapersService } from '../../diapers/services/diapers.service';
 import { DiscomfortsRepository } from '../../discomforts/data/discomforts.repository';
 import { DiscomfortsService } from '../../discomforts/services/discomforts.service';
+import { MilkBankRepository } from '../../milk-bank/data/milk-bank.repository';
+import { MilkBankService } from '../../milk-bank/services/milk-bank.service';
 import { NursingRepository } from '../../nursing/data/nursing.repository';
 import { NursingTimerService } from '../../nursing/services/nursing-timer.service';
 import { SummariesService } from './summaries.service';
 
 const MIN = 60_000;
+const DAY_MS = 24 * 60 * MIN;
 
 describe('SummariesService (dynamic recalculation)', () => {
   let db: SqlJsTestAdapter;
   let nursingService: NursingTimerService;
   let diapersService: DiapersService;
   let discomfortsService: DiscomfortsService;
+  let milkBankService: MilkBankService;
   let summariesService: SummariesService;
   let now: number;
 
@@ -33,21 +37,27 @@ describe('SummariesService (dynamic recalculation)', () => {
       new AppSettingsRepository(db),
     );
     discomfortsService = new DiscomfortsService(new DiscomfortsRepository(db));
+    milkBankService = new MilkBankService(
+      new MilkBankRepository(db, new AppSettingsRepository(db)),
+    );
 
     nursingService.setClock(() => now);
     diapersService.setClock(() => now);
     discomfortsService.setClock(() => now);
+    milkBankService.setClock(() => now);
 
     await Promise.all([
       nursingService.initialize(),
       diapersService.initialize(),
       discomfortsService.initialize(),
+      milkBankService.initialize(),
     ]);
 
     summariesService = new SummariesService(
       nursingService,
       diapersService,
       discomfortsService,
+      milkBankService,
     );
   });
 
@@ -56,7 +66,7 @@ describe('SummariesService (dynamic recalculation)', () => {
     await db.close();
   });
 
-  it('recomputes today summary immediately when records are added, edited, or deleted', async () => {
+  it('recomputes active summary across periods when nursing, milk, or discomfort records change', async () => {
     await nursingService.createManualFeeding({
       notes: null,
       segments: [{ side: 'left', startedAt: now - 30 * MIN, endedAt: now - 10 * MIN }],
@@ -69,23 +79,53 @@ describe('SummariesService (dynamic recalculation)', () => {
       severity: 'mild',
       note: null,
     });
+    await milkBankService.saveExtraction({
+      startedAt: now - 3 * DAY_MS,
+      endedAt: null,
+      side: 'both',
+      volumeMl: 100,
+      storageLocation: 'fridge',
+      thawedAt: null,
+      discardedAt: null,
+      notes: null,
+    });
+    await milkBankService.saveBottleFeeding({
+      fedAt: now - 20 * MIN,
+      source: 'expressed_milk',
+      volumeMl: 60,
+      notes: null,
+    });
 
     expect(summariesService.todaySummary().totals.nursingMinutes).toBe(20);
     expect(summariesService.todaySummary().totals.diapers.wetCount).toBe(1);
-    expect(summariesService.todaySummary().totals.discomfortsCount).toBe(1);
+    expect(summariesService.todaySummary().totals.extractedMilkMl).toBe(0);
+    expect(summariesService.todaySummary().totals.bottleExpressedMilkMl).toBe(60);
 
-    // Edit session to 10 min and delete discomfort -> metrics reflect instantly.
+    summariesService.selectPeriod('7d');
+    const week = summariesService.activeSummary();
+    expect(week.period).toBe('7d');
+    expect(week.dailyTrend).toHaveLength(7);
+    expect(week.totals.extractedMilkMl).toBe(100);
+    expect(week.totals.bottleTotalMl).toBe(60);
+
+    summariesService.selectPeriod('30d');
+    expect(summariesService.activeSummary().dailyTrend).toHaveLength(30);
+
+    summariesService.selectPeriod('today');
+    // Edit session to 10 min, delete discomfort and bottle -> metrics reflect instantly.
     const sessionId = nursingService.sessions()[0].id;
     await nursingService.updateManualFeeding(sessionId, {
       notes: null,
       segments: [{ side: 'right', startedAt: now - 20 * MIN, endedAt: now - 10 * MIN }],
     });
     await discomfortsService.removeRecord(discomfortsService.records()[0].id);
+    await milkBankService.removeBottleFeeding(milkBankService.bottleFeedings()[0].id);
 
-    const updated = summariesService.todaySummary();
+    const updated = summariesService.activeSummary();
     expect(updated.totals.nursingMinutes).toBe(10);
     expect(updated.sideBalance.rightPercent).toBe(100);
     expect(updated.totals.discomfortsCount).toBe(0);
+    expect(updated.totals.bottleTotalMl).toBe(0);
     expect(updated.currentStatus.nursing.suggestedNextSide).toBe('left');
   });
 });
