@@ -12,7 +12,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [x] | 100% |
 | F3 | Pañales y Molestias Maternas | v0.3.0 | [x] | 100% |
 | F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [x] | 100% |
-| F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [ ] | 0% |
+| F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [~] | 33% |
 | F6 | Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp | v0.6.0 | [ ] | 0% |
 | F7 | Peso, Consultas, Sueño y Release Estable | v1.0.0 | [ ] | 0% |
 
@@ -42,7 +42,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 
 ## F5 — Sacaleches, Banco de Leche FIFO y Mamadera (`v0.5.0`)
 
-- [ ] **F5.1** — Crear migración y dominio puro para extracciones, vencimientos orientativos y motor de consumo FIFO (`milk-bank`, `sqlite-persistence`, `src/app/domain/milk-bank/`). *Hecho*: tests validan FIFO estricto, vencimientos y restitución al borrar tomas.
+- [x] **F5.1** — Crear migración y dominio puro para extracciones, vencimientos orientativos y motor de consumo FIFO (`milk-bank`, `sqlite-persistence`, `src/app/domain/milk-bank/`). *Hecho*: tests validan FIFO estricto, vencimientos y restitución al borrar tomas.
 - [ ] **F5.2** — Construir repositorios y UI de extracción con sacaleches e inventario de banco de leche con descongelado/descarte (`milk-bank`, `docs/design.md`, `src/app/features/milk-bank/`). *Hecho*: carga de lotes y vista de stock FIFO con alertas operativas.
 - [ ] **F5.3** — Implementar registro y ABM de tomas en mamadera descontando stock FIFO o fórmula (`milk-bank`, `src/app/features/milk-bank/`). *Hecho*: descuento y devolución transaccional de lotes funcionando.
 
@@ -78,3 +78,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | `F4.1` | `SummaryCalculator` puro, `SummariesService` reactivo y vista `/summaries` de Hoy implementados | Implementar validador y Backup/Restore JSON (`F4.2`) |
 | 2026-12-16 | `F4.2` | `BackupValidator`, `BackupRepository` transaccional, `BackupService` y `BackupCardComponent` con rollback verificado | Cerrar Fase F4 / MVP Clínica (`v0.4.0`) |
 | 2026-12-16 | Cierre F4 (`v0.4.0`) | MVP Clínica completo: pecho natural, pañales, molestias, resumen de Hoy y backup/restore JSON cerrados | Planificar Fase F5 (`/plan F5`) |
+| 2026-12-16 | `F5.1` | Migración `V5` (`milk_extractions`, `bottle_feedings`, `milk_lot_consumptions`) y dominio puro FIFO + vencimientos | Implementar repositorios y UI de extracción e inventario (`F5.2`) |

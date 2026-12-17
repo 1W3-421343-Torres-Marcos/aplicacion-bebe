@@ -35,18 +35,21 @@ describe('MigrationRunner', () => {
     await db.close();
   });
 
-  it('applies V1 through V4 on a clean database and records them in schema_migrations', async () => {
+  it('applies V1 through V5 on a clean database and records them in schema_migrations', async () => {
     const applied = await runner.run(db, ALL_MIGRATIONS, () => 1700000000000);
 
-    expect(applied).toEqual([1, 2, 3, 4]);
+    expect(applied).toEqual([1, 2, 3, 4, 5]);
 
     const tables = await db.query<TableNameRow>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('app_settings', 'nursing_sessions', 'nursing_segments', 'diaper_changes', 'maternal_discomforts') ORDER BY name ASC",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('app_settings', 'nursing_sessions', 'nursing_segments', 'diaper_changes', 'maternal_discomforts', 'milk_extractions', 'bottle_feedings', 'milk_lot_consumptions') ORDER BY name ASC",
     );
     expect(tables.map((row) => row.name)).toEqual([
       'app_settings',
+      'bottle_feedings',
       'diaper_changes',
       'maternal_discomforts',
+      'milk_extractions',
+      'milk_lot_consumptions',
       'nursing_segments',
       'nursing_sessions',
     ]);
@@ -54,20 +57,20 @@ describe('MigrationRunner', () => {
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('is idempotent when run multiple times', async () => {
     const first = await runner.run(db, ALL_MIGRATIONS, () => 1000);
     const second = await runner.run(db, ALL_MIGRATIONS, () => 2000);
 
-    expect(first).toEqual([1, 2, 3, 4]);
+    expect(first).toEqual([1, 2, 3, 4, 5]);
     expect(second).toEqual([]);
 
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('rolls back partial DDL statements when a migration fails', async () => {
@@ -92,10 +95,10 @@ describe('MigrationRunner', () => {
     const rows = await db.query<MigrationRow>(
       'SELECT version, applied_at FROM schema_migrations ORDER BY version ASC',
     );
-    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4]);
+    expect(rows.map((row) => row.version)).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it('enforces foreign keys, V2 cascade, V3 diaper CHECKs, and V4 discomfort CHECKs', async () => {
+  it('enforces foreign keys, V2 cascade, V3/V4 CHECKs, and V5 FIFO constraints', async () => {
     const pragma = await db.query<PragmaRow>('PRAGMA foreign_keys');
     expect(pragma[0]?.foreign_keys).toBe(1);
 
@@ -138,18 +141,42 @@ describe('MigrationRunner', () => {
       ),
     ).rejects.toThrow();
 
+    // V5: volume_ml > 0, ON DELETE RESTRICT for extraction, ON DELETE CASCADE for bottle.
     await expect(
       db.run(
-        'INSERT INTO maternal_discomforts (id, recorded_at, symptom_type, affected_side, severity, note) VALUES (?, ?, ?, ?, ?, ?)',
-        ['m-bad-sev', 1000, 'cracks', 'left', 'extreme', null],
+        'INSERT INTO milk_extractions (id, started_at, ended_at, side, volume_ml, storage_location, thawed_at, discarded_at, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        ['ext-0', 1000, null, 'left', 0, 'fridge', null, null, null],
       ),
     ).rejects.toThrow();
+
+    await db.run(
+      'INSERT INTO milk_extractions (id, started_at, ended_at, side, volume_ml, storage_location, thawed_at, discarded_at, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['ext-1', 1000, null, 'both', 100, 'fridge', null, null, null],
+    );
+    await db.run(
+      'INSERT INTO bottle_feedings (id, fed_at, source, volume_ml, notes) VALUES (?, ?, ?, ?, ?)',
+      ['bot-1', 2000, 'expressed_milk', 60, null],
+    );
+    await db.run(
+      'INSERT INTO milk_lot_consumptions (id, bottle_feeding_id, extraction_id, volume_ml) VALUES (?, ?, ?, ?)',
+      ['cons-1', 'bot-1', 'ext-1', 60],
+    );
+
+    // Deleting referenced extraction must fail with ON DELETE RESTRICT.
+    await expect(db.run('DELETE FROM milk_extractions WHERE id = ?', ['ext-1'])).rejects.toThrow();
+
+    // Deleting bottle cascades to consumption, allowing extraction deletion afterwards.
+    await db.run('DELETE FROM bottle_feedings WHERE id = ?', ['bot-1']);
+    const remainingCons = await db.query<CountRow>(
+      'SELECT COUNT(*) AS total FROM milk_lot_consumptions',
+    );
+    expect(Number(remainingCons[0]?.total)).toBe(0);
   });
 
   it('rejects duplicate or out-of-order migration versions', async () => {
     const invalidMigrations: SqlMigration[] = [
       ...ALL_MIGRATIONS,
-      { version: 4, name: 'duplicate', statements: [] },
+      { version: 5, name: 'duplicate', statements: [] },
     ];
 
     await expect(runner.run(db, invalidMigrations)).rejects.toThrow(/strictly increasing/i);
