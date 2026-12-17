@@ -23,7 +23,7 @@ description: "Usar al implementar o modificar el registro, edición y seguimient
 
 ## Criterios de aceptación
 
-- [ ] Alta rápida registra molestia, pecho afectado, intensidad y nota opcional en pocos toques.
-- [ ] Edición y eliminación modifican correctamente el historial y los resúmenes.
-- [ ] Función pura de agrupación resume frecuencia y severidad máxima por tipo y pecho.
-- [ ] Tests unitarios cubren validaciones y agrupación por rango temporal.
+- [x] Alta rápida registra molestia, pecho afectado, intensidad y nota opcional en pocos toques.
+- [x] Edición y eliminación modifican correctamente el historial y los resúmenes.
+- [x] Función pura de agrupación resume frecuencia y severidad máxima por tipo y pecho.
+- [x] Tests unitarios cubren validaciones y agrupación por rango temporal.

@@ -24,8 +24,8 @@ description: "Usar al implementar o modificar el registro rápido de pañales, n
 
 ## Criterios de aceptación
 
-- [ ] Registro de pis, caca o ambos funciona con un solo toque desde la zona inferior.
-- [ ] Permite cargar/editar cantidad, color/consistencia, hora y notas opcionales.
-- [ ] Borrar un pañal actualiza de inmediato los conteos del período.
-- [ ] Guía orientativa neonatal se muestra claramente rotulada como informativa/no diagnóstica.
-- [ ] Tests unitarios validan reglas de `stool_color` y tabla de referencia por día de vida.
+- [x] Registro de pis, caca o ambos funciona con un solo toque desde la zona inferior.
+- [x] Permite cargar/editar cantidad, color/consistencia, hora y notas opcionales.
+- [x] Borrar un pañal actualiza de inmediato los conteos del período.
+- [x] Guía orientativa neonatal se muestra claramente rotulada como informativa/no diagnóstica.
+- [x] Tests unitarios validan reglas de `stool_color` y tabla de referencia por día de vida.
