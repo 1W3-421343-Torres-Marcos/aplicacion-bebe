@@ -460,25 +460,3 @@ export class LogPageComponent {
   `,
 })
 export class MilkBankPageComponent {}
-
-@Component({
-  selector: 'app-summaries-page',
-  standalone: true,
-  imports: [ModuleCardComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="space-y-4">
-      <h1 class="font-heading text-2xl font-bold text-primary">Resúmenes y respaldo</h1>
-      <app-module-card
-        title="Hoy, 7 días, 30 días y WhatsApp"
-        subtitle="Módulos planificados para F4 y F6"
-        accent="growth"
-      >
-        <p class="text-sm text-muted">
-          Métricas calculadas dinámicamente desde eventos crudos y exportación JSON/WhatsApp.
-        </p>
-      </app-module-card>
-    </div>
-  `,
-})
-export class SummariesPageComponent {}

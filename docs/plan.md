@@ -11,7 +11,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | F1 | Fundación, Temas Día/Noche y Motor SQLite | v0.1.0 | [x] | 100% |
 | F2 | Lactancia a Pecho Natural y Cronómetro Persistente | v0.2.0 | [x] | 100% |
 | F3 | Pañales y Molestias Maternas | v0.3.0 | [x] | 100% |
-| F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [ ] | 0% |
+| F4 | Resumen de "Hoy" y Respaldo Local JSON (MVP Clínica) | v0.4.0 | [~] | 50% |
 | F5 | Sacaleches, Banco de Leche FIFO y Mamadera | v0.5.0 | [ ] | 0% |
 | F6 | Resúmenes 7/30 Días, Gráficos y Exportación WhatsApp | v0.6.0 | [ ] | 0% |
 | F7 | Peso, Consultas, Sueño y Release Estable | v1.0.0 | [ ] | 0% |
@@ -37,7 +37,7 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 
 ## F4 — Resumen de "Hoy" y Respaldo Local JSON — MVP Clínica (`v0.4.0`)
 
-- [ ] **F4.1** — Desarrollar agregador puro por rango local y vista de Resumen de "Hoy" con estado actual, totales, balance I/D y molestias (`summaries-export`, `src/app/domain/summaries/`, `src/app/features/summaries/`). *Hecho*: métricas de "Hoy" se recalculan dinámicamente al editar o borrar registros.
+- [x] **F4.1** — Desarrollar agregador puro por rango local y vista de Resumen de "Hoy" con estado actual, totales, balance I/D y molestias (`summaries-export`, `src/app/domain/summaries/`, `src/app/features/summaries/`). *Hecho*: métricas de "Hoy" se recalculan dinámicamente al editar o borrar registros.
 - [ ] **F4.2** — Implementar validador puro, exportación e importación transaccional de Backup/Restore JSON (`backup-restore`, `sqlite-persistence`, `src/app/domain/backup/`, `src/app/features/backup/`). *Hecho*: backup y restauración atómica con rollback verificados por tests.
 
 ## F5 — Sacaleches, Banco de Leche FIFO y Mamadera (`v0.5.0`)
@@ -75,3 +75,4 @@ Tablero liviano de seguimiento por fases incrementales (SemVer). El diseño téc
 | 2026-12-16 | `F3.1` | Migración `V3` (`diaper_changes`), dominio puro, registro a 1 toque y guía orientativa neonatal completados | Implementar módulo de molestias maternas (`F3.2`) |
 | 2026-12-16 | `F3.2` | Migración `V4` (`maternal_discomforts`), dominio puro con agrupación, CRUD y UI integrados en Inicio y `/log` | Cerrar Fase F3 (`v0.3.0`) |
 | 2026-12-16 | Cierre F3 (`v0.3.0`) | Módulos de pañales (1 toque + guía neonatal no diagnóstica) y molestias maternas cerrados | Planificar Fase F4 (`/plan F4`) |
+| 2026-12-16 | `F4.1` | `SummaryCalculator` puro, `SummariesService` reactivo y vista `/summaries` de Hoy implementados | Implementar validador y Backup/Restore JSON (`F4.2`) |

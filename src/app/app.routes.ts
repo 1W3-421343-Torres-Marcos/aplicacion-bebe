@@ -3,8 +3,8 @@ import { HomePageComponent } from './features/home/home-page.component';
 import {
   LogPageComponent,
   MilkBankPageComponent,
-  SummariesPageComponent,
 } from './features/shell/shell-pages';
+import { SummariesPageComponent } from './features/summaries/summaries-page.component';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'home' },
